@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mapa a trasa</title>
+    <!--CSS-->
+  </head>
+  <body>
+    <aside id="panel">
+      <div id="head">
+        <div id="lang"><button data-l="cs">CZ</button><button data-l="en">EN</button></div>
+        <input
+          id="name"
+          type="text"
+          placeholder="Název cesty"
+          aria-label="Název cesty"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tabTrip" aria-selected="true">Cesta</button
+          ><button role="tab" id="tabFilm" aria-selected="false">Mapa a animace</button>
+        </div>
+      </div>
+      <div class="pane" id="paneTrip">
+        <div class="sec">
+          <form id="find" role="search">
+            <input
+              id="q"
+              type="text"
+              placeholder="Najděte místo a přidejte ho do cesty"
+              aria-label="Najít místo"
+              autocomplete="off"
+            /><button aria-label="Hledat" data-i="magnifying-glass"></button>
+            <ul id="hits" hidden></ul>
+          </form>
+        </div>
+        <div class="sec">
+          <h2>Doprava na dalším úseku</h2>
+          <div class="modes" id="modes"></div>
+        </div>
+        <div class="sec">
+          <ol id="trip"></ol>
+          <ul id="hint">
+            <li>
+              <b>Klikněte do mapy</b> a přidejte začátek, pak další body. Cesta se sama povede po silnicích,
+              cyklotrasách nebo stezkách.
+            </li>
+            <li><b>Klikněte na trasu</b> a úsek se ukáže vlevo. Tažením trasy ji povedete jinudy.</li>
+            <li><b>Pravým tlačítkem</b> na trase přidáte zastávku nebo úsek smažete.</li>
+            <li><b>Shift + klik</b> nakreslí rovný úsek mimo cesty.</li>
+          </ul>
+          <div id="sum" hidden><b id="km">0</b><span id="kmu">km</span></div>
+        </div>
+        <div class="sec">
+          <div class="row">
+            <button class="btn" id="open" data-i="folder-open">Otevřít</button
+            ><button class="btn" id="save" data-i="floppy-disk">Uložit</button
+            ><button class="btn" id="gpx" data-i="download">GPX</button>
+            <input type="file" id="file" accept=".gpx,.json,.kml,.geojson" hidden />
+          </div>
+          <p class="note">Otevřít umí uloženou cestu i GPX nebo KML z Mapy.com, hodinek nebo telefonu.</p>
+        </div>
+      </div>
+      <div class="pane" id="paneFilm" hidden>
+        <div class="sec">
+          <div class="f">
+            <label for="sTitle">Nadpis</label
+            ><input type="text" id="sTitle" data-s="title" placeholder="podle názvu cesty" />
+          </div>
+          <div class="f">
+            <label for="sSub">Pod nadpisem</label
+            ><input type="text" id="sSub" data-s="sub" placeholder="např. datum nebo firma" />
+          </div>
+          <div class="f">
+            <label for="sBase">Podklad</label
+            ><select id="sBase" data-s="base"></select>
+          </div>
+        </div>
+        <div class="sec">
+          <h2>Ukázat trasu</h2>
+          <div class="seg" data-seg="view">
+            <button data-v="all">Celá cesta</button><button data-v="focus">Aktuální úsek</button
+            ><button data-v="part">Odkud kam</button>
+          </div>
+          <p class="note" id="viewNote"></p>
+          <div class="f" style="margin-top: 14px">
+            <label for="sWait">Čekat na zastávce</label>
+            <div class="sl">
+              <input type="range" id="sWait" data-s="wait" min="0" max="8" step=".5" /><output></output>
+            </div>
+          </div>
+          <p class="note">Během čekání se kamera pomalu přesune k dalšímu úseku a teprve pak se jede.</p>
+        </div>
+        <div class="sec">
+          <div class="f">
+            <label for="sLen">Délka</label>
+            <div class="sl">
+              <input type="range" id="sLen" data-s="len" min="10" max="600" step="1" /><output></output>
+            </div>
+          </div>
+          <div class="f">
+            <label for="sDist">Vzdálenost</label>
+            <div class="sl">
+              <input type="range" id="sDist" data-s="dist" min="-1" max="1" step=".05" /><output></output>
+            </div>
+          </div>
+          <div class="f">
+            <label for="sPitch">Sklon</label>
+            <div class="sl">
+              <input type="range" id="sPitch" data-s="pitch" min="0" max="74" step="1" /><output></output>
+            </div>
+          </div>
+          <div class="f">
+            <label for="sEx">Výška hor</label>
+            <div class="sl">
+              <input type="range" id="sEx" data-s="ex" min="1" max="2.5" step=".1" /><output></output>
+            </div>
+          </div>
+          <div class="f">
+            <label>Kamera</label>
+            <div class="seg" data-seg="turn">
+              <button data-v="calm">Klidná</button><button data-v="follow">Otáčivá</button>
+            </div>
+          </div>
+          <div class="f" id="rowBear">
+            <label for="sBear">Pohled na</label
+            ><select id="sBear" data-s="bear">
+              <option value="0">sever</option>
+              <option value="45">severovýchod</option>
+              <option value="90">východ</option>
+              <option value="135">jihovýchod</option>
+              <option value="180">jih</option>
+              <option value="225">jihozápad</option>
+              <option value="270">západ</option>
+              <option value="315">severozápad</option>
+            </select>
+          </div>
+        </div>
+        <div class="sec">
+          <label class="ck"><input type="checkbox" data-s="km" />Ujeté kilometry</label>
+          <label class="ck"><input type="checkbox" data-s="alt" />Nadmořská výška</label>
+          <label class="ck"><input type="checkbox" data-s="prof" />Výškový profil</label>
+          <label class="ck"><input type="checkbox" data-s="towns" />Názvy měst, hor a jezer</label>
+          <label class="ck"><input type="checkbox" data-s="border" />Hranice států</label>
+          <label class="ck"><input type="checkbox" data-s="ahead" />Trasa předem tence</label>
+          <label class="ck"><input type="checkbox" data-s="colors" />Barva trasy podle dopravy</label>
+          <label class="ck"><input type="checkbox" data-s="intro" />Na začátku pohled na celou cestu</label>
+          <label class="ck"><input type="checkbox" data-s="outro" />Na konci pohled na celou cestu</label>
+          <label class="ck"><input type="checkbox" data-s="credit" />Zdroje map v rohu</label>
+        </div>
+        <div class="sec">
+          <h2>Barvy dopravy</h2>
+          <div id="cols"></div>
+          <button class="btn" id="colReset" style="margin-top: 10px">Původní barvy</button>
+        </div>
+        <div class="sec">
+          <div class="f">
+            <label>Rozlišení</label>
+            <div class="seg" data-seg="res">
+              <button data-v="1080">Full HD</button><button data-v="2160">4K</button>
+            </div>
+          </div>
+          <div class="f">
+            <label>Snímků za s</label>
+            <div class="seg" data-seg="fps">
+              <button data-v="24">24</button><button data-v="25">25</button><button data-v="30">30</button
+              ><button data-v="60">60</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="foot">
+        <button class="btn big" id="go" disabled>Vytvořit mapu a trasu</button>
+        <div id="footFilm" hidden>
+          <button class="btn big" id="mp4" data-i="film">Uložit video</button>
+          <div class="row" style="margin-top: 9px">
+            <button class="btn" id="png" data-i="image" style="flex: 1">Uložit obrázek mapy</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <main id="right">
+      <div id="map"></div>
+      <div id="tools">
+        <div class="box" id="bases">
+          <button data-b="map">Mapa</button><button data-b="topo">Turistická</button
+          ><button data-b="air">Letecká</button>
+        </div>
+        <div class="box">
+          <label><input type="checkbox" id="trails" />Značené trasy</label>
+        </div>
+        <div class="box">
+          <button id="undo" data-i="rotate-left" aria-label="Zpět" title="Zpět (Ctrl+Z)"></button
+          ><button id="redo" data-i="rotate-right" aria-label="Znovu" title="Znovu (Ctrl+Y)"></button
+          ><button id="clear" data-i="trash" aria-label="Smazat celou cestu" title="Smazat celou cestu"></button>
+        </div>
+      </div>
+      <section id="start">
+        <h1>Kudy vede cesta?</h1>
+        <p>Klikněte do mapy na začátek, najděte místo vlevo, nebo otevřete GPX z hodinek či Mapy.com.</p>
+        <div class="row">
+          <button class="btn" id="s1">Kliknout do mapy</button><button class="btn" id="s2">Otevřít GPX</button
+          ><button class="btn" id="s3">Ukázková cesta</button>
+        </div>
+      </section>
+      <section id="film" hidden>
+        <div id="view">
+          <div id="stage">
+            <div id="gl"></div>
+            <canvas id="ov"></canvas>
+          </div>
+          <div id="busy" hidden></div>
+        </div>
+        <div id="player">
+          <button id="play" aria-label="Přehrát"></button
+          ><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Čas" /><span id="time"></span>
+        </div>
+      </section>
+    </main>
+    <div id="menu" role="menu" hidden></div>
+    <div id="toast" hidden role="status"><span></span><button hidden></button></div>
+    <div id="drop" hidden>Pusťte soubor a trasa se otevře</div>
+    <dialog id="dlg">
+      <h2></h2>
+      <p></p>
+      <progress max="1" value="0"></progress>
+      <div class="row"></div>
+    </dialog>
+    <!--JS-->
+  </body>
+</html>
