@@ -29,6 +29,7 @@ import { buildPlan, stopState, tagRect } from "./plan.js";
 import {
   BASES,
   S_,
+  busy,
   ctxO,
   make,
   overlay,
@@ -176,7 +177,8 @@ function showTab(w) {
   $("tools").hidden = f;
   if (!f) {
     stopMaking();
-    $("busy").hidden = true;
+    busy(null);
+    clearTimeout(setT);
     if (film.plan) setPlay(false);
     map.resize();
     return;
@@ -244,7 +246,7 @@ function fillSettings() {
   $("colReset").hidden = !P.set.col;
 }
 let setT = 0;
-function change(k, v) {
+function change(k, v, from) {
   P.set = { ...P.set, [k]: v };
   store();
   fillSettings();
@@ -255,21 +257,31 @@ function change(k, v) {
     if (!film.play) show(film.t);
     return;
   }
+  // the film is made again; until then the option, the picture and the button below show that it is on the way
+  film.stale = true;
+  if ($("film").hidden) return;
+  if (from) from.classList.add("wait");
+  film.resume = film.resume || film.play;
+  setPlay(false);
+  stopMaking();
+  busy(t("Připravuji animaci…"));
   clearTimeout(setT);
-  setT = setTimeout(() => {
-    if (!$("film").hidden) make(true);
-  }, 350);
+  setT = setTimeout(() => make(true), from && from.querySelector("input[type=range]") ? 350 : 0);
 }
 document.querySelectorAll("[data-s]").forEach((e) => {
   e.addEventListener(e.type === "checkbox" || e.tagName === "SELECT" ? "change" : "input", () =>
-    change(e.dataset.s, e.type === "checkbox" ? e.checked : e.type === "range" ? +e.value : e.value),
+    change(
+      e.dataset.s,
+      e.type === "checkbox" ? e.checked : e.type === "range" ? +e.value : e.value,
+      e.closest(".sl, .ck, .f"),
+    ),
   );
 });
 document.querySelectorAll("[data-seg]").forEach(
   (g) =>
     (g.onclick = (e) => {
       const b = e.target.closest("button");
-      if (b) change(g.dataset.seg, b.dataset.v);
+      if (b && b.getAttribute("aria-pressed") !== "true") change(g.dataset.seg, b.dataset.v, g);
     }),
 );
 $("colReset").onclick = () => change("col", null);

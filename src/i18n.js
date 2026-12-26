@@ -49,6 +49,7 @@ const EN = {
   "Jede s trasou, a když ji kryje hora, otočí se.": "Rides along, turns when a mountain is in the way.",
   "Jede s trasou, krátké úseky zblízka.": "Rides along, close up on short parts.",
   "Letí nízko za vozidlem a zatáčí s ním.": "Flies low behind the vehicle, turns with it.",
+  "Připravuji animaci…": "Preparing the animation…",
   "Hledám nejlepší pohled…": "Finding the best view…",
   "Pohled na": "Facing",
   sever: "north",

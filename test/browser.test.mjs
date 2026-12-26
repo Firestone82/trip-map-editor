@@ -202,6 +202,20 @@ for (const cam of ["still", "follow", "chase"])
     if (cam !== "still") assert.ok(seen.travels > 0.5, "the camera goes along with the vehicle");
   });
 
+test("a change of settings shows that the animation is being prepared", async () => {
+  await film({ cam: "follow" });
+  await page.click("[data-seg=cam] [data-v=chase]");
+  const now = await page.evaluate(() => ({
+    sign: !document.getElementById("busy").hidden,
+    option: document.querySelector("[data-seg=cam]").classList.contains("wait"),
+    button: document.getElementById("mp4").disabled && document.getElementById("mp4").innerText.trim(),
+  }));
+  assert.deepEqual(now, { sign: true, option: true, button: "Preparing the animation…" });
+  await filmReady();
+  assert.equal(await page.innerText("#mp4"), "Save video");
+  assert.equal(await page.locator(".wait").count(), 0);
+});
+
 test("the options fit on one line", async () => {
   for (const lang of ["cs", "en"]) {
     await page.click(`#lang [data-l=${lang}]`);

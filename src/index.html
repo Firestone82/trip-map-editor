@@ -216,11 +216,16 @@
             <div id="gl"></div>
             <canvas id="ov"></canvas>
           </div>
-          <div id="busy" hidden></div>
+          <div id="busy" role="status" hidden><i class="ring"></i><span></span></div>
         </div>
         <div id="player">
           <button id="play" aria-label="Přehrát"></button
-          ><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Čas" /><span id="time"></span>
+          ><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Čas" /><i
+            class="ring"
+            id="loading"
+            title="Načítám mapu…"
+          ></i
+          ><span id="time"></span>
         </div>
       </section>
     </main>

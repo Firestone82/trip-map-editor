@@ -27,7 +27,7 @@ import {
 } from "./core.js";
 import { ARC, raster } from "./edit.js";
 import { FL, VH, VW, camPoint, mpu } from "./camera.js";
-import { AUTO, buildPlan, hidden, stopState, tagRect, tagW, textW } from "./plan.js";
+import { AUTO, Stopped, buildPlan, hidden, stopState, tagRect, tagW, textW } from "./plan.js";
 import { fillSettings } from "./main.js";
 
 /* ---------- drawing the film: 3D map, route, labels; player and export ---------- */
@@ -773,6 +773,25 @@ let making = 0;
 const stopMaking = () => {
   making++;
 };
+// the film is being prepared: the picture, the buttons below and the option just changed say so
+function busy(text) {
+  const on = text !== null;
+  $("busy").hidden = !on;
+  $("view").classList.toggle("busy", on);
+  if (on) $("busy").querySelector("span").textContent = text;
+  for (const id of ["mp4", "png"]) $(id).disabled = on;
+  $("mp4").classList.toggle("work", on);
+  $("mp4").querySelector("span").textContent = tr(on ? "Připravuji animaci…" : "Uložit video");
+  $("play").disabled = $("seek").disabled = on && !film.plan;
+  if (!on) document.querySelectorAll(".wait").forEach((e) => e.classList.remove("wait"));
+}
+// pieces of the map still on the way while the film plays or is moved by hand
+setInterval(() => {
+  const on = !$("film").hidden && $("busy").hidden && film.map && !$("dlg").open && !film.map.areTilesLoaded();
+  $("loading").classList.toggle("on", !!on && loadingSince && performance.now() - loadingSince > 500);
+  loadingSince = on ? loadingSince || performance.now() : 0;
+}, 250);
+let loadingSince = 0;
 async function make(keep = false) {
   // plan the film again with the present settings
   const my = ++making,
@@ -782,24 +801,25 @@ async function make(keep = false) {
     foot = L.filter((l) => ["walk", "bike", "cable"].includes(l.mode)).reduce((a, l) => a + l.km, 0);
   if (S.alt === null) S.alt = foot > k * 0.5 && k < 200;
   if (S.prof === null) S.prof = foot > k * 0.5 && k < 200;
-  const b = $("busy"),
-    was = film.play;
-  b.hidden = false;
-  b.textContent = tr("Připravuji mapu…");
+  const was = film.resume || film.play;
+  film.resume = false;
+  busy(tr("Připravuji mapu…"));
   if (film.plan) setPlay(false);
   try {
     for (let i = 0; L.some((l) => l.st === "wait"); i++) {
-      b.textContent = tr("Dohledávám cestu…");
+      busy(tr("Dohledávám cestu…"));
       if (i > 160) throw new UserError(tr("Cesta se pořád hledá. Zkuste to za chvíli."));
       await sleep(250);
       if (my !== making) return;
     }
     await document.fonts.ready;
-    const F = await buildPlan(P, S, (s) => (b.textContent = s));
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // the sign of work shows before the counting
+    if (my !== making) return;
+    const F = await buildPlan(P, S, busy, () => my === making);
     if (my !== making) return;
     const r = film.plan ? film.t / film.plan.T : 0;
     film.plan = F;
-    b.textContent = tr("Načítám mapu…");
+    busy(tr("Načítám mapu…"));
     await openFilmMap(S);
     if (my !== making) return;
     film.layer.data(F);
@@ -810,11 +830,11 @@ async function make(keep = false) {
     await settle(t, 12000);
     if (my !== making) return;
     show(t);
-    b.hidden = true;
+    busy(null);
     if (film.auto && (!keep || was)) setPlay(true);
   } catch (e) {
-    if (my === making) {
-      b.hidden = true;
+    if (my === making && !(e instanceof Stopped)) {
+      busy(null);
       toast(
         e instanceof UserError ? e.message : tr("Mapu se nepodařilo načíst. Zkontrolujte internet a zkuste to znovu."),
         { bad: true, act: tr("Zkusit znovu"), fn: () => make(keep) },
@@ -1159,6 +1179,7 @@ async function saveImage() {
 export {
   BASES,
   S_,
+  busy,
   ctxO,
   make,
   overlay,

@@ -439,6 +439,53 @@ svg.i {
   margin: 0;
   accent-color: var(--red);
 }
+/* a sign that something is being prepared */
+.ring,
+.wait::after,
+.btn.work .i {
+  flex: none;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 0.16em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ring 0.8s linear infinite;
+}
+.btn.work .i path {
+  display: none;
+}
+@keyframes ring {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.wait::after {
+  content: "";
+  color: var(--red);
+}
+.sl.wait::after {
+  position: absolute;
+  right: 0;
+  top: calc(50% - 0.5em);
+}
+.sl.wait {
+  position: relative;
+}
+.sl.wait output {
+  visibility: hidden;
+}
+.f.wait {
+  position: relative;
+}
+.f.wait::after {
+  position: absolute;
+  right: -20px;
+  top: calc(50% - 0.5em);
+}
+.seg.wait::after {
+  display: none;
+}
 .seg {
   display: flex;
   border: 1px solid #b9c4ca;
@@ -466,6 +513,17 @@ svg.i {
 }
 .seg.tall .i {
   font-size: 19px;
+}
+.seg.wait button[aria-pressed="true"] .i {
+  width: 19px;
+  height: 19px;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ring 0.8s linear infinite;
+}
+.seg.wait button[aria-pressed="true"] .i path {
+  display: none;
 }
 .seg button[aria-pressed="true"] {
   background: var(--ink);
@@ -753,12 +811,36 @@ svg.i {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
   padding: 16px 22px;
   border-radius: 8px;
-  background: rgba(20, 27, 32, 0.88);
+  background: rgba(20, 27, 32, 0.92);
   color: #fff;
   font-weight: 600;
   text-align: center;
+}
+
+#busy[hidden] {
+  display: none;
+}
+#busy .ring {
+  width: 26px;
+  height: 26px;
+}
+#stage {
+  transition: opacity 0.2s;
+}
+#view.busy #stage {
+  opacity: 0.35;
+}
+#loading {
+  visibility: hidden;
+  color: #fff;
+}
+#loading.on {
+  visibility: visible;
 }
 
 #toast {
