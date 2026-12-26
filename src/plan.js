@@ -1,47 +1,29 @@
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import { lang, locale, t } from "./i18n.js";
+import { Dem, MODES, RAD, clamp, dist, gauss, getJson, lerp, mx, my, pool, smoother, ss } from "./core.js";
 import {
-  Dem,
-  EARTH,
-  MODES,
-  RAD,
-  clamp,
-  dist,
-  gauss,
-  getJson,
-  latOf,
-  lerp,
-  mx,
-  my,
-  pool,
-  smoother,
-  ss,
-} from "./core.js";
+  FRAME,
+  VH,
+  VW,
+  angDiff,
+  bestSides,
+  blocked,
+  camPoint,
+  distances,
+  eyeOf,
+  frame,
+  loadGround,
+  moveTime,
+  mpu,
+  overview,
+  side,
+  turning,
+  under,
+} from "./camera.js";
 
 /* ---------- from the trip to a film: speeds, pauses, camera and labels for every moment ---------- */
-const FOV = 36.87 * RAD,
-  SIM = 30,
-  VW = 3840,
-  VH = 2160,
-  FL = (0.5 * VH) / Math.tan(FOV / 2); // all drawing sizes are in 4K units
-const mpu = (v) => EARTH * Math.cos(latOf(v) * RAD); // metres per map unit at map height v
-function camPoint(c, u, v, z) {
-  // -> screen x,y (4K units) and depth in metres
-  const k = mpu(c.v),
-    dx = (u - c.u) * k,
-    dy = (c.v - v) * k,
-    dz = z - c.el,
-    cb = Math.cos(c.b * RAD),
-    sb = Math.sin(c.b * RAD),
-    sp = Math.sin(c.p * RAD),
-    cp = Math.cos(c.p * RAD),
-    x = dx * cb - dy * sb,
-    y = dx * sb + dy * cb,
-    d = y * sp - dz * cp + c.D;
-  return { x: VW / 2 + (FL * x) / d, y: VH / 2 - (FL * (y * cp + dz * sp)) / d, d };
-}
-const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
+const SIM = 30; // moments of the camera path in a second
 
 const AUTO = {
   title: "",
@@ -51,8 +33,8 @@ const AUTO = {
   dist: 0,
   pitch: 60,
   ex: 1.3,
-  turn: "calm",
-  bear: "0",
+  cam: "follow",
+  bear: "auto",
   view: "focus",
   wait: 1.5,
   col: null,
@@ -70,8 +52,22 @@ const AUTO = {
   fps: "30",
 };
 
-async function buildPlan(P, S, note = () => {}) {
+class Stopped extends Error {} // newer settings came, this film is not needed any more
+// note = what is being done, alive = false when the work should end
+async function buildPlan(P, S, note = () => {}, alive = () => true) {
   const F = { S, P };
+  let rest = performance.now();
+  const breath = async () => {
+    // lets the page draw and react during long counting
+    if (performance.now() - rest < 30) return;
+    await new Promise((r) => {
+      const c = new MessageChannel();
+      c.port1.onmessage = r;
+      c.port2.postMessage(0);
+    });
+    if (!alive()) throw new Stopped();
+    rest = performance.now();
+  };
   /* route points, evenly spaced inside every leg; short legs get finer points, so hairpins stay */
   const U = [],
     V = [],
@@ -224,35 +220,43 @@ async function buildPlan(P, S, note = () => {}) {
   });
   const last = parts.length - 1,
     pcs = parts.flatMap((r) => r.pieces);
-  pcs.forEach((p) => (p.w = MODES[p.mode].w * Math.max(0.4, Math.sqrt(p.k1 - p.k0))));
-  const W = pcs.reduce((a, p) => a + p.w, 0);
+  // film time of a piece: every part gets a few seconds to be seen, long ones only a little more
+  for (const r of parts)
+    for (const p of r.pieces)
+      p.w = 4.4 / r.pieces.length + 2.2 * Math.sqrt(MODES[p.mode].w) * Math.log2(1 + (p.k1 - p.k0) / 1.5);
+  const W = pcs.reduce((a, p) => a + p.w, 0),
+    mvA = W * (1 + 0.8 * Math.exp(-W / 50)); // a trip with few parts has time to spare
   F.parts = parts;
-  /* camera of every part: the part in one picture when it is short enough, otherwise the camera travels along */
   const far = 2 ** +S.dist,
-    over = overview(F, +S.bear);
+    auto = S.bear === "auto" || S.cam === "chase",
+    b0 = auto ? 0 : +S.bear,
+    over = overview(F, b0);
   F.over = over;
-  let hb = +S.bear;
-  parts.forEach((r) => {
-    if (S.turn === "follow") {
-      const a = F.at(r.k0),
-        b = F.at(r.k1),
-        k = mpu(a.v),
-        dx = (b.u - a.u) * k,
-        dy = (a.v - b.v) * k;
-      if (Math.hypot(dx, dy) > (r.k1 - r.k0) * 220) hb += angDiff(hb, Math.atan2(dx, dy) / RAD);
+  for (const r of parts) {
+    r.b0 = r.b = b0;
+    r.fit = frame(F, r.i0, r.i1, b0, +S.pitch, FRAME);
+    await breath();
+  }
+  pcs.forEach((p) => (p.T = (mvA * p.w) / W));
+  distances(F, parts, far);
+  note(t("Hledám nejlepší pohled…"));
+  await pool(parts, 6, (r) => loadGround(F, r));
+  if (S.cam === "still" && auto)
+    for (const [i, r] of parts.entries()) {
+      bestSides(F, r);
+      r.b0 = side([r], i ? parts[i - 1].b0 : 0);
+      r.fit = frame(F, r.i0, r.i1, r.b0, +S.pitch, FRAME);
+      await breath();
     }
-    r.b = hb;
-    r.fit = frame(F, r.i0, r.i1, r.b, +S.pitch, FRAME);
-  });
   // the bigger the change of view, the longer the camera takes
-  const far0 = (r) => Math.abs(Math.log2(over.D / r.fit.D)),
-    zI = clamp(1.1 + far0(parts[0]) * 1.05, 3.7, 5.5),
-    zO = clamp(1.1 + far0(parts[last]) * 1.05, 2.9, 5.5),
+  const far0 = (r) => Math.abs(Math.log2(over.D / r.D)),
+    zI = clamp(1.3 + far0(parts[0]) * 1.4, 3.7, 8),
+    zO = clamp(1.3 + far0(parts[last]) * 1.4, 2.9, 8),
     tI = S.intro ? zI + 2.5 : 1.6,
     tO = S.outro ? zO + 3.3 : 1.6,
     timing = (mv) => {
       pcs.forEach((p) => (p.T = (mv * p.w) / W));
-      cameras(F, parts, far);
+      distances(F, parts, far);
       let s = 0;
       parts.forEach((r, i) => {
         r.wait = 0;
@@ -265,7 +269,6 @@ async function buildPlan(P, S, note = () => {}) {
       });
       return s;
     };
-  const mvA = clamp(4 + 2.6 * W, 8, 70 + 4 * last);
   let wt = timing(mvA);
   F.autoLen = Math.round(tI + tO + wt + mvA);
   const T = (F.T = S.len > 0 ? Math.max(+S.len, tI + tO + wt + Math.max(3, parts.length * 1.1)) : F.autoLen);
@@ -283,7 +286,7 @@ async function buildPlan(P, S, note = () => {}) {
       m = Math.max(4, Math.round(RT * 60)),
       v = new Float64Array(m),
       dt = RT / m,
-      ramp = Math.min(0.9, RT * 0.3);
+      ramp = Math.min(1.2, RT * 0.3);
     let q = 0,
       e = r.pieces[0].T;
     for (let i = 0; i < m; i++) {
@@ -355,8 +358,9 @@ async function buildPlan(P, S, note = () => {}) {
     pv[i] = q.v;
   }
   F.s = s;
-  const mu = gauss(pu, 0.6 * SIM),
-    mvv = gauss(pv, 0.6 * SIM),
+  const calm = { still: 0.6, follow: 1.1, chase: 0.7 }[S.cam] * SIM,
+    mu = gauss(pu, calm),
+    mvv = gauss(pv, calm),
     el = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     const a = Dem.at(zoomAt(F, s[i]), mu[i], mvv[i]);
@@ -389,37 +393,53 @@ async function buildPlan(P, S, note = () => {}) {
         L = lerp(c.L, n.L, e),
         k = Math.exp(n.L - c.L),
         y = Math.abs(k - 1) < 0.04 ? e : clamp((Math.exp(L - c.L) - 1) / (k - 1), 0, 1);
-      c = { u: lerp(c.u, n.u, y), v: lerp(c.v, n.v, y), el: lerp(c.el, n.el, y), L, b: c.b + angDiff(c.b, n.b) * e };
+      // a long way to the next picture: zoom out on the way, so that the ground does not rush by
+      const way = (Math.hypot(n.u - c.u, n.v - c.v) * mpu(c.v)) / Math.exp(Math.max(c.L, n.L)),
+        rise = Math.log(Math.max(1, way / 0.55)) * Math.sin(Math.PI * e) ** 2;
+      c = {
+        u: lerp(c.u, n.u, y),
+        v: lerp(c.v, n.v, y),
+        el: lerp(c.el, n.el, y),
+        L: L + rise,
+        b: c.b + angDiff(c.b, n.b) * e,
+      };
     }
     cu[i] = c.u;
     cv[i] = c.v;
     ce[i] = c.el;
     cD[i] = c.L;
-    cb[i] = c.b;
+    cb[i] = i ? cb[i - 1] + angDiff(cb[i - 1], c.b) : c.b; // without jumps from 359° to 0°
   }
-  const want = +S.pitch,
-    raw = new Float64Array(N);
+  F.pitch = S.cam === "chase" ? Math.min(+S.pitch + 7, 76) : +S.pitch;
+  const path = { u: cu, v: cv, el: ce, D: cD };
+  if (S.cam !== "still") {
+    if (auto) {
+      const look = await turning(F, path, SIM, breath);
+      for (let i = 0; i < N; i++) cb[i] = look(i / SIM);
+      cb.set(gauss(cb, 1.3 * SIM));
+    }
+    if (S.cam === "chase")
+      for (let i = 0; i < N; i++) {
+        // the vehicle rides lower in the picture, so there is more to see ahead
+        const q = (0.24 * Math.exp(cD[i])) / mpu(cv[i]);
+        cu[i] += q * Math.sin(cb[i] * RAD);
+        cv[i] -= q * Math.cos(cb[i] * RAD);
+      }
+  }
+  const raw = new Float64Array(N);
   for (let i = 0; i < N; i += 5) {
-    // look more from above where a mountain would stand in the way
-    let p = want;
-    const c = { u: cu[i], v: cv[i], el: ce[i], D: Math.exp(cD[i]), b: cb[i], p };
-    const q = F.at(s[i]),
-      k = 1 / mpu(c.v);
+    // look more from above where a mountain would still stand in the way
+    let p = F.pitch;
+    const c = { u: cu[i], v: cv[i], el: ce[i], D: Math.exp(cD[i]), b: cb[i], p },
+      h = parts[partAt(i / SIM)].h,
+      Q = [0, -1.5, 1.5].map((s) => F.at(F.s[clamp(Math.round(i + s * SIM), 0, N - 1)]));
     for (; p > 12; p -= 3) {
       c.p = p;
-      const back = c.D * Math.sin(p * RAD) * k,
-        eu = c.u - back * Math.sin(c.b * RAD),
-        ev = c.v + back * Math.cos(c.b * RAD),
-        ez = c.el + c.D * Math.cos(p * RAD);
-      let ok = ez > h(eu, ev) + 0.07 * c.D;
-      for (let j = 1; ok && j < 14; j++) {
-        const f = j / 15,
-          hh = h(lerp(eu, q.u, f), lerp(ev, q.v, f));
-        if (lerp(ez, q.z, f) < hh + 0.004 * c.D * (1 - f) * 4) ok = false;
-      }
-      if (ok) break;
+      const e = eyeOf(c);
+      if (!under(h, e, c.D) && !Q.some((q) => blocked(h, e, q, c.D))) break;
     }
     for (let j = 0; j < 5 && i + j < N; j++) raw[i + j] = p;
+    await breath();
   }
   const w = Math.round(1.1 * SIM);
   for (let i = 0; i < N; i++) {
@@ -444,8 +464,6 @@ async function buildPlan(P, S, note = () => {}) {
     A.p[i] = lerp(o.p, A.p[i], e);
   };
   F.oi = new Float64Array(N);
-  const o1 = S.turn === "follow" ? overview(F, A.b[N - 1]) : over;
-  F.over2 = o1;
   for (let i = 0; i < N; i++) {
     const x = i / SIM;
     if (S.intro && x < t1) {
@@ -455,7 +473,7 @@ async function buildPlan(P, S, note = () => {}) {
     }
     if (S.outro && x > t2) {
       const e = 1 - smoother((x - t2 - 0.7) / zO);
-      mix(o1, i, e);
+      mix(over, i, e);
       F.oi[i] = 1 - e;
     }
   }
@@ -479,6 +497,7 @@ async function buildPlan(P, S, note = () => {}) {
       b: cub(A.b, x),
       p: clamp(cub(A.p, x), 0, 80),
       o: F.oi[Math.round(x)],
+      h: parts[partAt(x / SIM)].h,
     };
   };
   /* which pieces of the route are drawn at time t, and how strongly */
@@ -517,9 +536,9 @@ async function buildPlan(P, S, note = () => {}) {
   };
   note(t("Hledám města, hory a jezera…"));
   F.names = S.towns ? await placeNames(F).catch(() => []) : [];
-  layStops(F);
-  calmStops(F);
-  layNames(F);
+  await layStops(F, breath);
+  await calmStops(F, breath);
+  await layNames(F, breath);
   let up = 0,
     dn = 0,
     ref = altS[0];
@@ -571,125 +590,13 @@ function greatCircle(a, b, n) {
   o[n] = b;
   return o;
 }
-const FRAME = [640, 500, 620],
-  WHOLE = [430, 430, 470]; // free edge around the route: sides, top, bottom
-const overview = (F, b) => frame(F, 0, F.U.length - 1, b, Math.min(+F.S.pitch, 46), WHOLE);
-function moveTime(a, b) {
-  // how long the camera needs to change from one part to the next, so that the eye can follow
-  const k = mpu(a.c.v),
-    z = Math.abs(Math.log2(b.D / a.D)),
-    p = (Math.hypot(b.c.u - a.c.u, b.c.v - a.c.v) * k) / Math.min(a.D, b.D),
-    r = Math.abs(angDiff(a.b, b.b));
-  const follow = a.w > 0.02 || b.w > 0.02;
-  if (z < 0.03 && p < 0.03 && r < 1 && !follow) return 0;
-  return clamp(1.1 + z * 1.05 + Math.min(1.4, p * 0.6) + r / 70, 1.6, 6);
-}
-function cameras(F, R, far) {
-  for (const r of R) {
-    const m = Math.max(...r.pieces.map((p) => ((p.k1 - p.k0) * 1000) / p.T));
-    r.D = clamp(Math.min(r.fit.D * 1.04, Math.max(1250, m * 5.2)) * far, 450, Math.max(500, F.over.D * 0.9));
-    r.c = r.fit;
-    r.one = 0;
+function finest(u, v) {
+  // height from the most detailed tile there is
+  for (let z = 14; z > 1; z--) {
+    const a = Dem.at(z, u, v);
+    if (a !== null) return a;
   }
-  // neighbours that fit into one picture share it: no zooming out and in again
-  for (let i = 0; i < R.length;) {
-    let j = i,
-      best = null,
-      lo = R[i].D,
-      hi = R[i].D;
-    while (j + 1 < R.length && R[j + 1].k1 - R[i].k0 < 400) {
-      const n = R[j + 1],
-        l = Math.min(lo, n.D),
-        g = Math.max(hi, n.D),
-        f = frame(F, R[i].i0, n.i1, R[i].b, +F.S.pitch, FRAME),
-        D = Math.max(f.D * 1.04 * Math.min(1, far), g);
-      if (D > l * 2.4 || D > g * 1.5) break;
-      best = { f, D };
-      lo = l;
-      hi = g;
-      j++;
-    }
-    if (best) for (let k = i; k <= j; k++) Object.assign(R[k], { D: best.D, c: best.f, b: R[i].b, one: 1 });
-    i = j + 1;
-  }
-  for (let i = 0; i < R.length;) {
-    let j = i,
-      lo = R[i].D,
-      hi = lo;
-    while (j + 1 < R.length && Math.max(hi, R[j + 1].D) / Math.min(lo, R[j + 1].D) <= 1.6) {
-      j++;
-      lo = Math.min(lo, R[j].D);
-      hi = Math.max(hi, R[j].D);
-    }
-    for (let k = i; k <= j; k++) R[k].D = hi;
-    i = j + 1;
-  } // nearly the same distance: keep it
-  for (const r of R) r.w = ss(r.c.D / r.D, 1.08, 1.9); // 0 = the picture stands, 1 = the camera travels with the vehicle
-}
-function frame(F, i0, i1, b, p, [mx_, mt, mb]) {
-  // camera that sees the route points i0..i1
-  const I = [];
-  for (let i = i0; i < i1; i += Math.max(1, Math.floor((i1 - i0) / 260))) I.push(i);
-  I.push(i1);
-  const c = { u: 0, v: 0, D: 1e4, b, p, el: 0 };
-  const cb = Math.cos(b * RAD),
-    sb = Math.sin(b * RAD);
-  let a0 = 1e9,
-    a1 = -1e9,
-    b0 = 1e9,
-    b1 = -1e9;
-  for (const i of I) {
-    const x = F.U[i] * cb + F.V[i] * sb,
-      y = -F.U[i] * sb + F.V[i] * cb;
-    a0 = Math.min(a0, x);
-    a1 = Math.max(a1, x);
-    b0 = Math.min(b0, y);
-    b1 = Math.max(b1, y);
-  }
-  const x = (a0 + a1) / 2,
-    y = (b0 + b1) / 2;
-  c.u = x * cb - y * sb;
-  c.v = x * sb + y * cb;
-  c.el = I.reduce((a, i) => a + F.Z[i] * (F.M[i] === "plane" ? 0 : 1), 0) / I.length;
-  const k = mpu(c.v);
-  for (let it = 0; it < 4; it++) {
-    // distance, then the middle of what is seen
-    let lo = 300,
-      hi = 3e7;
-    for (let q = 0; q < 42; q++) {
-      const m = Math.sqrt(lo * hi);
-      c.D = m;
-      let ok = true;
-      for (const i of I) {
-        const s = camPoint(c, F.U[i], F.V[i], F.Z[i]);
-        if (s.d < m * 0.1 || s.x < mx_ || s.x > VW - mx_ || s.y < mt || s.y > VH - mb) {
-          ok = false;
-          break;
-        }
-      }
-      ok ? (hi = m) : (lo = m);
-    }
-    c.D = hi;
-    let x0 = 1e9,
-      x1 = -1e9,
-      y0 = 1e9,
-      y1 = -1e9;
-    for (const i of I) {
-      const s = camPoint(c, F.U[i], F.V[i], F.Z[i]);
-      x0 = Math.min(x0, s.x);
-      x1 = Math.max(x1, s.x);
-      y0 = Math.min(y0, s.y);
-      y1 = Math.max(y1, s.y);
-    }
-    const ex = (((x0 + x1) / 2 - VW / 2) * c.D) / FL,
-      ey = (-((y0 + y1) / 2 - (VH + mt - mb) / 2) * c.D) / FL / Math.cos(c.p * RAD),
-      E = ex * cb + ey * sb,
-      No = -ex * sb + ey * cb;
-    c.u += E / k;
-    c.v -= No / k;
-  }
-  c.D = Math.max(c.D, 1300);
-  return c;
+  return 0;
 }
 /* ---------- names of towns, peaks and lakes from open vector tiles ---------- */
 let PBF = null;
@@ -806,7 +713,7 @@ async function placeNames(F) {
     )
       continue;
     if (out.some((o) => o.n === q.n && o.kind === q.kind && Math.hypot(o.u - q.u, o.v - q.v) * k < 15000)) continue;
-    q.z = F.h(q.u, q.v);
+    q.z = finest(q.u, q.v) * F.ex;
     out.push(q);
     if (out.length > 420) break;
   }
@@ -890,7 +797,7 @@ function bestSide(q, V, keep) {
   });
   return best;
 }
-function layStops(F) {
+async function layStops(F, breath) {
   const S = F.stops,
     all = F.S.view === "all",
     add = (q, V, o) => {
@@ -907,8 +814,9 @@ function layStops(F) {
     };
   let before = new Map();
   for (const r of F.parts) {
-    const V = [r.t0, (r.t0 + r.t1) / 2, r.t1 - 0.01].map((t) => {
-        const c = F.cam(t);
+    const V = [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1].map((f) => {
+        const t = lerp(r.t0, r.t1 - 0.01, f),
+          c = F.cam(t);
         return {
           c,
           pin: pinRect(F, c, F.kmAt(t)),
@@ -926,10 +834,11 @@ function layStops(F) {
       add(q, V, b.o);
     }
     before = r.of;
+    await breath();
   }
   for (const [key, c] of [
     ["o1", F.over],
-    ["o2", F.over2],
+    ["o2", F.over],
   ]) {
     const V = [
       {
@@ -955,14 +864,11 @@ function layStops(F) {
 }
 function hidden(F, c, q) {
   // is a mountain between the camera and the place?
-  const k = 1 / mpu(c.v),
-    back = c.D * Math.sin(c.p * RAD) * k,
-    eu = c.u - back * Math.sin(c.b * RAD),
-    ev = c.v + back * Math.cos(c.b * RAD),
-    ez = c.el + c.D * Math.cos(c.p * RAD);
+  const e = eyeOf(c),
+    h = c.o > 0.3 ? F.h : c.h;
   for (let j = 3; j < 20; j++) {
     const f = j / 20.5;
-    if (lerp(ez, q.z, f) + 0.012 * c.D < F.h(lerp(eu, q.u, f), lerp(ev, q.v, f))) return true;
+    if (lerp(e.z, q.z, f) + 0.012 * c.D < h(lerp(e.u, q.u, f), lerp(e.v, q.v, f))) return true;
   }
   return false;
 }
@@ -1001,7 +907,7 @@ function stopState(F, q, t, c) {
   return { a, of };
 }
 const nearVisit = (q, t) => Math.min(...q.visits.map((v) => Math.abs(t - v.t)));
-function calmStops(F) {
+async function calmStops(F, breath) {
   // labels never cover the vehicle or each other: the one of the place nearer in time stays
   const dt = 1 / 6,
     n = Math.ceil(F.T / dt) + 1;
@@ -1034,6 +940,7 @@ function calmStops(F) {
       if (ok) R.push(r);
       q.tmp[i] = q.vis = ok ? 1 : 0;
     }
+    await breath();
   }
   for (const q of S) {
     const seen = q.tmp,
@@ -1052,7 +959,7 @@ function calmStops(F) {
     q.tmp = null;
   }
 }
-function layNames(F) {
+async function layNames(F, breath) {
   const Q = F.names,
     dt = 1 / 6,
     n = Math.ceil(F.T / dt) + 1;
@@ -1118,6 +1025,7 @@ function layNames(F) {
       q.vis = now.has(q) ? 1 : 0;
       q.on[i] = q.vis;
     }
+    await breath();
   }
   F.names = Q.filter((q) => {
     // no flashing: short appearances are left out, edges are soft
@@ -1147,4 +1055,4 @@ function layNames(F) {
   });
 }
 
-export { AUTO, FL, VH, VW, buildPlan, camPoint, hidden, mpu, stopState, tagRect, tagW, textW };
+export { AUTO, Stopped, buildPlan, hidden, stopState, tagRect, tagW, textW };

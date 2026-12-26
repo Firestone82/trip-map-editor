@@ -21,6 +21,9 @@ Everything runs in the browser. There is no server, no account and no API key.
 3. **Create the map and route.** The film plays right away and can be adjusted:
    - **Show the route:** _Whole trip_ keeps everything travelled so far, _Focus on current_ shows the current part and
      the previous one faintly, _From – to_ shows only the current part
+   - **Camera:** _Overview_ holds every part in one picture, _Follow route_ travels with the line and turns when a mountain
+     would hide it, _Behind vehicle_ flies low behind it. Short parts are shown close up. The camera stays farther from
+     fast ones, so the ground never rushes by
    - **Wait at each stop:** the camera changes its view only while the vehicle stands, then the ride starts
    - colours per transport, background map, tilt, distance, length and labels
 4. **Save** a video, a picture of the whole trip, the trip itself (`.json`) or a GPX file.
@@ -40,15 +43,16 @@ npm run test:browser  # needs a build and an installed Chrome (or CHROME=/path/t
 
 Every push to `master` is checked, built and deployed to GitHub Pages.
 
-| File           | What it does                                                                          |
-| -------------- | ------------------------------------------------------------------------------------- |
-| `src/state.js` | the trip, editor and film state                                                       |
-| `src/i18n.js`  | Czech source texts and the English dictionary                                         |
-| `src/core.js`  | geometry, transports, routing services, terrain heights                               |
-| `src/edit.js`  | editing map, list of stops, menus, opening and saving files                           |
-| `src/plan.js`  | turns a trip into a film: timing, camera and label positions for every moment         |
-| `src/film.js`  | draws the film (MapLibre terrain, WebGL route line, canvas labels), player and export |
-| `src/main.js`  | connects the page with the modules                                                    |
+| File            | What it does                                                                          |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `src/state.js`  | the trip, editor and film state                                                       |
+| `src/i18n.js`   | Czech source texts and the English dictionary                                         |
+| `src/core.js`   | geometry, transports, routing services, terrain heights                               |
+| `src/edit.js`   | editing map, list of stops, menus, opening and saving files                           |
+| `src/camera.js` | camera modes: distance, direction and terrain that would hide the route               |
+| `src/plan.js`   | turns a trip into a film: timing, camera path and label positions for every moment    |
+| `src/film.js`   | draws the film (MapLibre terrain, WebGL route line, canvas labels), player and export |
+| `src/main.js`   | connects the page with the modules                                                    |
 
 ## Map services
 

@@ -24,7 +24,8 @@ import {
   travel,
   undoS,
 } from "./edit.js";
-import { buildPlan, camPoint, stopState, tagRect } from "./plan.js";
+import { blocked, camPoint, eyeOf } from "./camera.js";
+import { buildPlan, stopState, tagRect } from "./plan.js";
 import {
   BASES,
   S_,
@@ -217,11 +218,17 @@ function fillSettings() {
         .querySelectorAll("button")
         .forEach((b) => b.setAttribute("aria-pressed", String(S[g.dataset.seg]) === b.dataset.v)),
     );
-  $("rowBear").hidden = S.turn === "follow";
+  $("rowBear").hidden = S.cam === "chase";
+  const free = S.bear === "auto";
+  $("camNote").textContent = {
+    still: t("Každý úsek je vidět celý v jednom záběru."),
+    follow: free ? t("Jede s trasou, a když ji kryje hora, otočí se.") : t("Jede s trasou, krátké úseky zblízka."),
+    chase: t("Letí nízko za vozidlem a zatáčí s ním."),
+  }[S.cam];
   $("viewNote").textContent = t(
     {
-      all: "Celá ujetá trasa zůstává na mapě.",
-      focus: "Aktuální úsek výrazně, předchozí slabě, starší jsou skryté.",
+      all: "Ujetá trasa zůstává na mapě.",
+      focus: "Předchozí úsek slabě, starší jsou skryté.",
       part: "Jen úsek, který se právě jede.",
     }[S.view],
   );
@@ -326,6 +333,8 @@ window.tripEditor = {
   showTab,
   buildPlan,
   camPoint,
+  blocked,
+  eyeOf,
   stopState,
   tagRect,
   settings: S_,

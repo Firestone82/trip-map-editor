@@ -80,9 +80,10 @@
         </div>
         <div class="sec">
           <h2>Ukázat trasu</h2>
-          <div class="seg" data-seg="view">
-            <button data-v="all">Celá cesta</button><button data-v="focus">Aktuální úsek</button
-            ><button data-v="part">Odkud kam</button>
+          <div class="seg tall" data-seg="view">
+            <button data-v="all" data-i="route">Celá cesta</button
+            ><button data-v="focus" data-i="location-crosshairs">Aktuální úsek</button
+            ><button data-v="part" data-i="arrow-right-long">Odkud kam</button>
           </div>
           <p class="note" id="viewNote"></p>
           <div class="f" style="margin-top: 14px">
@@ -91,13 +92,36 @@
               <input type="range" id="sWait" data-s="wait" min="0" max="8" step=".5" /><output></output>
             </div>
           </div>
-          <p class="note">Během čekání se kamera pomalu přesune k dalšímu úseku a teprve pak se jede.</p>
+          <p class="note">Kamera se mezitím přesune k dalšímu úseku.</p>
+        </div>
+        <div class="sec">
+          <h2>Kamera</h2>
+          <div class="seg tall" data-seg="cam">
+            <button data-v="still" data-i="binoculars">Přehled</button
+            ><button data-v="follow" data-i="video">Podél trasy</button
+            ><button data-v="chase" data-i="location-arrow">Za vozidlem</button>
+          </div>
+          <p class="note" id="camNote"></p>
+          <div class="f" id="rowBear" style="margin-top: 14px">
+            <label for="sBear">Pohled na</label
+            ><select id="sBear" data-s="bear">
+              <option value="auto">podle terénu</option>
+              <option value="0">sever</option>
+              <option value="45">severovýchod</option>
+              <option value="90">východ</option>
+              <option value="135">jihovýchod</option>
+              <option value="180">jih</option>
+              <option value="225">jihozápad</option>
+              <option value="270">západ</option>
+              <option value="315">severozápad</option>
+            </select>
+          </div>
         </div>
         <div class="sec">
           <div class="f">
             <label for="sLen">Délka</label>
             <div class="sl">
-              <input type="range" id="sLen" data-s="len" min="10" max="600" step="1" /><output></output>
+              <input type="range" id="sLen" data-s="len" min="10" max="900" step="1" /><output></output>
             </div>
           </div>
           <div class="f">
@@ -117,25 +141,6 @@
             <div class="sl">
               <input type="range" id="sEx" data-s="ex" min="1" max="2.5" step=".1" /><output></output>
             </div>
-          </div>
-          <div class="f">
-            <label>Kamera</label>
-            <div class="seg" data-seg="turn">
-              <button data-v="calm">Klidná</button><button data-v="follow">Otáčivá</button>
-            </div>
-          </div>
-          <div class="f" id="rowBear">
-            <label for="sBear">Pohled na</label
-            ><select id="sBear" data-s="bear">
-              <option value="0">sever</option>
-              <option value="45">severovýchod</option>
-              <option value="90">východ</option>
-              <option value="135">jihovýchod</option>
-              <option value="180">jih</option>
-              <option value="225">jihozápad</option>
-              <option value="270">západ</option>
-              <option value="315">severozápad</option>
-            </select>
           </div>
         </div>
         <div class="sec">

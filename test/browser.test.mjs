@@ -29,6 +29,17 @@ const middleOf = (leg) =>
     return [p.x + r.left, p.y + r.top];
   }, leg);
 
+const film = async (set) => {
+  await page.click("#tabFilm");
+  await page.evaluate((set) => {
+    tripEditor.film.auto = false;
+    Object.assign(tripEditor.P.set, set);
+    tripEditor.film.stale = true;
+    tripEditor.showTab("film");
+  }, set);
+  await filmReady();
+};
+
 const STOPS = [
   ["Alfa", 14.0, 50.0],
   ["Beta", 14.3, 50.12],
@@ -114,14 +125,7 @@ for (const [view, lines] of [
   ["part", ["done"]],
 ])
   test(`film, view "${view}": labels keep free of each other and of the vehicle, zoom only while standing`, async () => {
-    await page.click("#tabFilm");
-    await page.evaluate((view) => {
-      tripEditor.film.auto = false;
-      tripEditor.P.set.view = view;
-      tripEditor.film.stale = true;
-      tripEditor.showTab("film");
-    }, view);
-    await filmReady();
+    await film({ view, cam: "follow" });
     const seen = await page.evaluate(() => {
       const { film, camPoint, stopState, tagRect } = tripEditor,
         F = film.plan,
@@ -162,6 +166,59 @@ for (const [view, lines] of [
     assert.equal(seen.faint, lines.length - 1);
     assert.equal(seen.from, seen.parts[{ all: 0, focus: 1, part: 2 }[view]]);
   });
+
+for (const cam of ["still", "follow", "chase"])
+  test(`camera "${cam}": moves calmly and keeps the vehicle in the picture`, async () => {
+    await film({ view: "focus", cam });
+    const seen = await page.evaluate(() => {
+      const { film, camPoint } = tripEditor,
+        F = film.plan,
+        out = { problems: [], fastest: 0, turn: 0, travels: 0, shortest: Math.min(...F.parts.map((r) => r.t1 - r.t0)) };
+      for (const r of F.parts)
+        for (let t = r.t0; t < r.t1; t += 0.25) {
+          const c = F.cam(t),
+            d = F.cam(t + 1 / 30),
+            q = F.at(F.kmAt(t)),
+            p = camPoint(c, q.u, q.v, q.z),
+            g = camPoint(d, c.u, c.v, c.el); // the ground in the middle of the picture one frame later
+          if (p.x < 300 || p.x > 3540 || p.y < 300 || p.y > 1900) problems(t);
+          out.fastest = Math.max(out.fastest, Math.hypot(g.x - 1920, g.y - 1080) / 3840);
+          out.turn = Math.max(out.turn, Math.abs(d.b - c.b) * 30);
+        }
+      function problems(t) {
+        out.problems.push(`${t} s: the vehicle is out of the picture`);
+      }
+      const r = F.parts[0],
+        a = F.cam(r.t0 + 1),
+        b = F.cam(r.t1 - 1);
+      const way = camPoint({ ...a, b: 0, p: 0, el: 0 }, b.u, b.v, 0); // seen from above
+      out.travels = Math.hypot(way.x - 1920, way.y - 1080) / 3840;
+      return out;
+    });
+    assert.deepEqual(seen.problems, []);
+    assert.ok(seen.fastest < 0.0065, `the ground moves ${seen.fastest} of the picture width in a frame`);
+    assert.ok(seen.turn < 22, `the camera turns ${seen.turn}° in a second`);
+    assert.ok(seen.shortest > 5, `the shortest part takes ${seen.shortest} s`);
+    if (cam !== "still") assert.ok(seen.travels > 0.5, "the camera goes along with the vehicle");
+  });
+
+test("the options fit on one line", async () => {
+  for (const lang of ["cs", "en"]) {
+    await page.click(`#lang [data-l=${lang}]`);
+    await page.waitForFunction((l) => window.tripEditor && document.documentElement.lang === l, lang);
+    await page.click("#tabFilm");
+    const tall = await page.locator(".seg button").evaluateAll((L) =>
+      L.filter((b) => {
+        const s = b.querySelector("span") || b,
+          r = document.createRange();
+        r.selectNodeContents(s);
+        return r.getClientRects().length > 1 || b.scrollWidth > b.clientWidth + 1;
+      }).map((b) => b.innerText),
+    );
+    assert.deepEqual(tall, [], lang);
+  }
+  await filmReady();
+});
 
 test("a video can be saved", async () => {
   const file = page.waitForEvent("download", { timeout: 120000 });

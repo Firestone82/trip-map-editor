@@ -26,7 +26,8 @@ import {
   toast,
 } from "./core.js";
 import { ARC, raster } from "./edit.js";
-import { AUTO, FL, VH, VW, buildPlan, camPoint, hidden, mpu, stopState, tagRect, tagW, textW } from "./plan.js";
+import { FL, VH, VW, camPoint, mpu } from "./camera.js";
+import { AUTO, buildPlan, hidden, stopState, tagRect, tagW, textW } from "./plan.js";
 import { fillSettings } from "./main.js";
 
 /* ---------- drawing the film: 3D map, route, labels; player and export ---------- */
