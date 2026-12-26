@@ -136,7 +136,7 @@ addEventListener("drop", (e) => {
   depth = 0;
   $("drop").hidden = true;
   const f = e.dataTransfer.files[0];
-  if (f) openFile(f);
+  if (f && $("render").hidden) openFile(f);
 });
 
 $("s1").onclick = () => {
@@ -305,7 +305,7 @@ $("seek").oninput = (e) => {
 $("mp4").onclick = () => film.plan && $("busy").hidden && saveVideo();
 $("png").onclick = () => film.plan && $("busy").hidden && saveImage();
 addEventListener("beforeunload", (e) => {
-  if ($("dlg").open && !$("dlg").querySelector("progress").hidden) e.preventDefault();
+  if (!$("render").hidden || ($("dlg").open && !$("dlg").querySelector("progress").hidden)) e.preventDefault();
 });
 setSize(1920, 1080);
 fillSettings();

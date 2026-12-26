@@ -245,6 +245,18 @@ test("a video can be saved", async () => {
   assert.ok(data.includes("avc1") && data.length > 5000);
 });
 
+test("while saving, the map fills the window and saving can be stopped", async () => {
+  const done = page.evaluate(() => tripEditor.saveVideo([8, 40]));
+  await page.waitForSelector("#render:not([hidden])");
+  const box = await page.locator("#view").boundingBox();
+  assert.equal(Math.round(box.width), 1280);
+  assert.equal(await page.isVisible("#panel"), false);
+  await page.click("#render button");
+  assert.equal(await done, false);
+  assert.equal(await page.isVisible("#panel"), true);
+  assert.equal(await page.isVisible("#render"), false);
+});
+
 test("the line can be made thinner without preparing the film again", async () => {
   await page.evaluate(() => {
     const s = document.getElementById("sLine");

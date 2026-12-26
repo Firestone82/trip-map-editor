@@ -795,7 +795,13 @@ function busy(text) {
 }
 // pieces of the map still on the way while the film plays or is moved by hand
 setInterval(() => {
-  const on = !$("film").hidden && $("busy").hidden && film.map && !$("dlg").open && !film.map.areTilesLoaded();
+  const on =
+    !$("film").hidden &&
+    $("busy").hidden &&
+    film.map &&
+    !$("dlg").open &&
+    $("render").hidden &&
+    !film.map.areTilesLoaded();
   $("loading").classList.toggle("on", !!on && loadingSince && performance.now() - loadingSince > 500);
   loadingSince = on ? loadingSince || performance.now() : 0;
 }, 250);
@@ -1010,6 +1016,34 @@ function dialog(h) {
   d.showModal();
   return o;
 }
+// while the video is being saved, the map has the whole window and the settings are put away
+function renderView() {
+  const R = $("render"),
+    [p, s, b] = ["progress", "span", "button"].map((k) => R.querySelector(k)),
+    show = (on) => {
+      document.body.classList.toggle("rendering", on);
+      $("panel").inert = on;
+      R.hidden = !on;
+      scale();
+    },
+    o = {
+      stop: false,
+      set: (v, text) => {
+        p.value = v;
+        s.textContent = text;
+      },
+      close: () => show(false),
+    };
+  R.querySelector("b").textContent = tr("Ukládám video");
+  b.disabled = false;
+  b.onclick = () => {
+    o.stop = true;
+    b.disabled = true;
+  };
+  o.set(0, tr("Chvilku…"));
+  show(true);
+  return o;
+}
 async function saveVideo(range) {
   if (!("VideoEncoder" in window))
     return toast(tr("Tento prohlížeč neumí ukládat video. Otevřete editor v Chrome nebo Edge."), {
@@ -1021,7 +1055,7 @@ async function saveVideo(range) {
     H = +S.res,
     W = (H * 16) / 9,
     fps = +S.fps,
-    rate = Math.round((H > 1080 ? 48e6 : 16e6) * Math.sqrt(fps / 30)),
+    rate = Math.round((H > 1080 ? 60e6 : 20e6) * Math.sqrt(fps / 30)),
     name = fileName(S.title || P.name) + (H > 1080 ? " 4K" : "") + ".mp4";
   let stream = null;
   if (window.showSaveFilePicker && !film.noPick) {
@@ -1038,7 +1072,7 @@ async function saveVideo(range) {
   }
   setPlay(false);
   const back = [film.W, film.H, film.t],
-    D = dialog(tr("Ukládám video")),
+    D = renderView(),
     lock = await (navigator.wakeLock ? navigator.wakeLock.request("screen").catch(() => null) : null);
   let enc = null,
     err = null,
@@ -1052,7 +1086,9 @@ async function saveVideo(range) {
     } catch (e) {
       console.warn(e);
     }
-    setSize(W, H);
+    // Full HD is drawn larger and made smaller again: slopes and far mountains keep more detail than in the preview
+    const fine = H > 1080 ? 1 : 1.5;
+    setSize(W * fine, H * fine);
     const cv = new OffscreenCanvas(W, H),
       g = cv.getContext("2d", { alpha: false }),
       target = stream ? new FileSystemWritableFileStreamTarget(stream) : new ArrayBufferTarget(),
@@ -1077,8 +1113,9 @@ async function saveVideo(range) {
       overlay(ctxO, t);
       g.fillStyle = "#9fb9cc";
       g.fillRect(0, 0, W, H);
+      g.imageSmoothingQuality = "high";
       g.drawImage(film.map.getCanvas(), 0, 0, W, H);
-      g.drawImage($("ov"), 0, 0);
+      g.drawImage($("ov"), 0, 0, W, H);
       const o = { timestamp: Math.round(((i - n0) * 1e6) / fps), duration: Math.round(1e6 / fps) },
         f = yuv ? yuv.frame(cv, o) : new VideoFrame(cv, o);
       enc.encode(f, { keyFrame: (i - n0) % fps === 0 });

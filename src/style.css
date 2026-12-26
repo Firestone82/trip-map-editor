@@ -835,6 +835,39 @@ svg.i {
 #view.busy #stage {
   opacity: 0.35;
 }
+#render {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  color: #fff;
+}
+#render[hidden],
+.rendering #player {
+  display: none;
+}
+#render .ring {
+  font-size: 20px;
+}
+#render b {
+  white-space: nowrap;
+}
+#render progress {
+  flex: 1;
+  height: 8px;
+  accent-color: var(--red);
+}
+#render span {
+  min-width: 330px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#render .btn {
+  color: var(--ink);
+}
+.rendering #panel {
+  display: none;
+}
 #loading {
   visibility: hidden;
   color: #fff;
