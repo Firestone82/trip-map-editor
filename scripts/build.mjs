@@ -37,13 +37,21 @@ export const virtual = {
     b.onLoad({ filter: /^icons$/, namespace: "virtual" }, () => ({
       contents: `export default ${JSON.stringify(collectIcons())}`,
     }));
-    // MapLibre builds its worker from its own source text, so it is put into the page untouched
+    // MapLibre builds its worker from its own source text, so it is put into the page as it is
     b.onResolve({ filter: /^maplibre-gl/ }, () => ({ path: "maplibre", namespace: "virtual" }));
     b.onLoad({ filter: /^maplibre$/, namespace: "virtual" }, () => ({
       contents: "export default window.maplibregl",
     }));
   },
 };
+
+// MapLibre 5.24 stops its queue of pictures with an error when a tile is cancelled right after it was asked for
+function mapLibre() {
+  const src = read("node_modules/maplibre-gl/dist/maplibre-gl.js"),
+    bug = "e.abortController.signal.aborted?t--:";
+  if (src.split(bug).length !== 2) throw new Error("MapLibre has changed, check whether its queue still needs the fix");
+  return src.replace(bug, "!e.abortController||e.abortController.signal.aborted?t--:");
+}
 
 export async function buildPage() {
   const app = await build({
@@ -63,10 +71,7 @@ export async function buildPage() {
   const css = `<style>${read("node_modules/maplibre-gl/dist/maplibre-gl.css")}</style><style>${fonts}</style><style>${read("src/style.css")}</style>`;
   const html = read("src/index.html")
     .replace("<!--CSS-->", () => css)
-    .replace(
-      "<!--JS-->",
-      () => script(read("node_modules/maplibre-gl/dist/maplibre-gl.js")) + script(app.outputFiles[0].text),
-    );
+    .replace("<!--JS-->", () => script(mapLibre()) + script(app.outputFiles[0].text));
   fs.mkdirSync(new URL("dist/", root), { recursive: true });
   fs.writeFileSync(new URL("dist/index.html", root), html);
   return html.length;
