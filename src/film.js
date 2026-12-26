@@ -433,7 +433,7 @@ function place(t) {
 }
 /* ---------- drawing over the map, all sizes in 4K units ---------- */
 const FONT = (w, z) => `${w} ${z}px "Open Sans"`;
-function txt(g, s, x, y, w, z, col, a = 1, al = "left", tr = 0, sh = 0.85) {
+function txt(g, s, x, y, w, z, col, a = 1, al = "left", tr = 0, sh = 0.85, rim = false) {
   if (a <= 0.004) return 0;
   g.save();
   g.globalAlpha *= a;
@@ -445,6 +445,12 @@ function txt(g, s, x, y, w, z, col, a = 1, al = "left", tr = 0, sh = 0.85) {
   g.shadowBlur = (z * 0.24 * film.H) / VH;
   g.shadowOffsetX = (z * 0.03 * film.H) / VH;
   g.shadowOffsetY = (z * 0.045 * film.H) / VH;
+  if (rim) {
+    g.lineJoin = "round";
+    g.lineWidth = z * 0.13;
+    g.strokeStyle = "rgba(12,20,26,.6)";
+    g.strokeText(s, x, y);
+  }
   g.fillStyle = col;
   g.fillText(s, x, y);
   if (sh > 0.7) g.fillText(s, x, y);
@@ -582,7 +588,8 @@ function overlay(g, t) {
     const p = camPoint(c, q.u, q.v, q.z);
     if (p.d <= 0) continue;
     const lt = S.base === "draw",
-      T = (s, x, y, w, z, c1, c2, al) => (lt ? halo(g, s, x, y, w, z, c2, a, al) : txt(g, s, x, y, w, z, c1, a, al));
+      T = (s, x, y, w, z, c1, c2, al) =>
+        lt ? halo(g, s, x, y, w, z, c2, a, al) : txt(g, s, x, y, w, z, c1, a, al, 0, 0.85, true);
     if (q.kind === "water" && lt) halo(g, q.n, p.x, p.y + 16, 600, 46, "#1f5f8b", a, "center");
     else if (q.kind === "water") txt(g, q.n, p.x, p.y + 16, 600, 46, "#cfeaf6", a * 0.95, "center", 2, 0.8);
     else {

@@ -623,6 +623,21 @@ async function placeNames(F) {
       ])
         add(z, Math.floor(F.U[i] * n + a), Math.floor(F.V[i] * n + b));
   }
+  // mountains around every part, in more detail where the camera is near
+  for (const r of F.parts) {
+    const k = mpu(F.V[r.i0]),
+      z = clamp(Math.floor(Math.log2(k / (1.6 * r.D))), 6, 12),
+      R = (1.1 * r.D) / k,
+      n = 2 ** z;
+    let u = 9,
+      v = 9;
+    for (let i = r.i0; i <= r.i1; i++) {
+      if (i < r.i1 && Math.hypot(F.U[i] - u, F.V[i] - v) < 0.4 / n) continue;
+      u = F.U[i];
+      v = F.V[i];
+      for (const a of [-R, 0, R]) for (const b of [-R, 0, R]) add(z, Math.floor((u + a) * n), Math.floor((v + b) * n));
+    }
+  }
   const [u0, v0, u1, v1] = F.box;
   let zb = 10;
   while (
@@ -635,7 +650,7 @@ async function placeNames(F) {
   for (let x = Math.floor(u0 * 2 ** zb); x <= Math.floor(u1 * 2 ** zb); x++)
     for (let y = Math.floor(v0 * 2 ** zb); y <= Math.floor(v1 * 2 ** zb); y++) add(zb, x, y);
   const R = new Map();
-  await pool([...S].slice(0, 260), 10, async (k) => {
+  await pool([...S].slice(0, 400), 10, async (k) => {
     let t = VT.get(k);
     if (!t) {
       try {
@@ -656,7 +671,8 @@ async function placeNames(F) {
         const f = l.feature(i),
           p = f.properties;
         if (f.type !== 1) continue;
-        const nm = (p["name:" + lang] || p["name:latin"] || p.name || "").replace(/\s*[,(].*$/, "");
+        let nm = (p["name:" + lang] || p["name:latin"] || p.name || "").replace(/\s*[,(].*$/, "");
+        if (ln === "mountain_peak") nm = nm.split(/\s+[-–/]\s+/)[0]; // one of the names in more languages
         if (!nm || /^\d+$/.test(nm)) continue;
         const c = p.class,
           q = f.loadGeometry()[0][0],
@@ -680,8 +696,7 @@ async function placeNames(F) {
         } else if (ln === "mountain_peak") {
           if ((c !== "peak" && c !== "volcano") || !p.ele) continue;
           kind = "peak";
-          pr = 5 - Math.min(1.5, p.ele / 2000) + (p.rank || 3) * 0.25;
-          far = (p.rank || 3) <= 1 ? 20000 : 9000;
+          pr = far = 0; // see below
         } else {
           if (c !== "lake") continue;
           kind = "water";
@@ -694,6 +709,7 @@ async function placeNames(F) {
             n: nm,
             sub: kind === "peak" ? Math.round(p.ele).toLocaleString(locale) + " m" : "",
             kind,
+            ele: +p.ele || 0,
             pr,
             far,
             u,
@@ -702,9 +718,13 @@ async function placeNames(F) {
       }
     }
   });
+  rankPeaks(
+    F,
+    [...R.values()].filter((q) => q.kind === "peak"),
+  );
   const st = F.stops.map((q) => ({ n: q.name.toLowerCase(), u: q.u, v: q.v })),
     out = [];
-  for (const q of [...R.values()].sort((a, b) => a.pr - b.pr)) {
+  for (const q of [...R.values()].filter((q) => q.far).sort((a, b) => a.pr - b.pr)) {
     const k = mpu(q.v);
     if (
       st.some((s) => {
@@ -716,9 +736,37 @@ async function placeNames(F) {
     if (out.some((o) => o.n === q.n && o.kind === q.kind && Math.hypot(o.u - q.u, o.v - q.v) * k < 15000)) continue;
     q.z = finest(q.u, q.v) * F.ex;
     out.push(q);
-    if (out.length > 420) break;
+    if (out.length > 2500) break;
   }
   return out;
+}
+// A mountain is worth a name when there is no higher one near it: the farther the next higher one, the farther it is seen.
+// Shoulders of a ridge and hills that hardly stand out are left out.
+function rankPeaks(F, L) {
+  const way = [];
+  for (const r of F.parts) for (let i = r.i0; i <= r.i1; i += Math.max(1, Math.floor((r.i1 - r.i0) / 12))) way.push(i);
+  L.sort((a, b) => b.ele - a.ele);
+  L.forEach((q, i) => {
+    const k = mpu(q.v);
+    let own = 60000; // metres to the next higher mountain
+    for (let j = 0; j < i; j++) {
+      const d = Math.hypot(L[j].u - q.u, L[j].v - q.v) * k;
+      if (d < own && L[j].n !== q.n) own = d;
+    }
+    const seen = clamp(own * 7, 5000, 90000);
+    if (own < 450 || !way.some((i) => Math.hypot(F.U[i] - q.u, F.V[i] - q.v) * k < seen)) return;
+    const top = finest(q.u, q.v),
+      ring = (m) =>
+        Array.from({ length: 8 }, (_, a) =>
+          finest(q.u + (m / k) * Math.cos((a * Math.PI) / 4), q.v + (m / k) * Math.sin((a * Math.PI) / 4)),
+        ),
+      around = ring(1200),
+      rise = top - around.reduce((a, b) => a + b) / 8;
+    if (Math.max(...ring(400)) > top + 40) return; // the slope goes on up
+    if (rise < Math.max(40, 0.17 * (Math.max(...around) - Math.min(...around)))) return;
+    q.far = seen;
+    q.pr = 4.4 - 0.45 * Math.log2(own / 1000) - Math.min(0.8, rise / 600);
+  });
 }
 /* ---------- where the labels sit ---------- */
 const meas = document.createElement("canvas").getContext("2d");
@@ -1009,18 +1057,24 @@ async function layNames(F, breath) {
     }
     C.sort((a, b) => a[0].pr - a[0].vis * 1.6 - (b[0].pr - b[0].vis * 1.6));
     let m = 0,
-      pk = 0;
+      vil = 0;
+    const tops = [];
     const now = new Set();
     for (const [q, r] of C) {
-      if (m >= 13) break;
-      if (q.kind === "peak" && pk >= 4) continue;
+      if (m >= 16) break;
+      const peak = q.kind === "peak",
+        x = (r[0] + r[2]) / 2;
+      // enough to know where one is, not so many that they cover the land
+      if (peak && (tops.length >= 8 || tops.some((p) => Math.hypot(p[0] - x, (p[1] - r[3]) * 1.6) < 420))) continue;
+      if (q.pr >= 5.5 && !peak && vil >= 5) continue;
       const g = q.vis ? 0 : 34;
       if (B.some((b) => hit([r[0] - g, r[1] - g, r[2] + g, r[3] + g], b) > 0)) continue;
       if (hidden(F, c, q)) continue;
       B.push(r);
       now.add(q);
       m++;
-      if (q.kind === "peak") pk++;
+      if (peak) tops.push([x, r[3]]);
+      else if (q.pr >= 5.5) vil++;
     }
     for (const q of Q) {
       q.vis = now.has(q) ? 1 : 0;
@@ -1056,4 +1110,4 @@ async function layNames(F, breath) {
   });
 }
 
-export { AUTO, Stopped, buildPlan, hidden, stopState, tagRect, tagW, textW };
+export { AUTO, Stopped, buildPlan, hidden, rankPeaks, stopState, tagRect, tagW, textW };

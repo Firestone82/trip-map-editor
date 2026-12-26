@@ -16,7 +16,10 @@ async function load(entry) {
   });
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 }
-const core = await load('export * from "./core.js"; export { EN } from "./i18n.js";');
+globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }; // plan.js measures texts on a canvas
+const core = await load(
+  'export * from "./core.js"; export { EN } from "./i18n.js"; export { rankPeaks } from "./plan.js";',
+);
 
 const SAME = ["GPX", "Full HD"]; // written the same way in both languages
 test("every text of the page has an English version", () => {
@@ -62,4 +65,38 @@ test("map coordinates convert there and back", () => {
     assert.ok(Math.abs(core.lngOf(core.mx(lng)) - lng) < 1e-9);
     assert.ok(Math.abs(core.latOf(core.my(lat)) - lat) < 1e-9);
   }
+});
+
+test("only mountains that stand out get a name", () => {
+  const z = 12,
+    n = 2 ** z,
+    x = 2180,
+    y = 1460,
+    metres = (core.EARTH * Math.cos(core.latOf(y / n) * core.RAD)) / n / 256, // size of a pixel of the tile
+    at = (px, py) => ({ u: (x + px / 256) / n, v: (y + py / 256) / n }),
+    cones = [
+      [80, 80, 3000],
+      [200, 80, 2500],
+    ],
+    h = new Float32Array(65536);
+  for (let j = 0; j < 256; j++)
+    for (let i = 0; i < 256; i++)
+      h[j * 256 + i] = Math.max(1000, ...cones.map(([a, b, top]) => top - Math.hypot(i - a, j - b) * metres * 0.7));
+  core.Dem.T.set(core.Dem.key(z, x, y), { h });
+  const peak = (n, px, py, ele) => ({ n, ele, pr: 0, far: 0, ...at(px, py) }),
+    L = [
+      peak("Shoulder", 88, 80, 2850),
+      peak("Neighbour", 200, 80, 2500),
+      peak("Main", 80, 80, 3000),
+      peak("On the slope", 80, 110, 2450),
+      peak("Plain", 150, 200, 1000),
+    ],
+    road = at(128, 200);
+  core.rankPeaks({ parts: [{ i0: 0, i1: 1 }], U: [road.u, road.u], V: [road.v, road.v] }, L);
+  const named = L.filter((q) => q.far > 0).sort((a, b) => a.pr - b.pr);
+  assert.deepEqual(
+    named.map((q) => q.n),
+    ["Main", "Neighbour"],
+  );
+  assert.ok(named[0].far > named[1].far, "the higher one is seen from farther away");
 });
