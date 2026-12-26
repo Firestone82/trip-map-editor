@@ -1087,7 +1087,7 @@ async function saveVideo(range) {
       console.warn(e);
     }
     // Full HD is drawn larger and made smaller again: slopes and far mountains keep more detail than in the preview
-    const fine = H > 1080 ? 1 : 1.5;
+    const fine = H === 1080 ? 1.5 : 1;
     setSize(W * fine, H * fine);
     const cv = new OffscreenCanvas(W, H),
       g = cv.getContext("2d", { alpha: false }),

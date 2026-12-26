@@ -56,6 +56,7 @@ before(async () => {
   await mockServices(context);
   await context.addInitScript(() => delete window.showSaveFilePicker); // files are saved as downloads
   page = await context.newPage();
+  page.setDefaultTimeout(150000); // without a graphics card one picture takes seconds
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(new URL("../dist/index.html", import.meta.url).href);
   await page.waitForFunction(() => tripEditor.map.loaded());
@@ -235,7 +236,7 @@ test("the options fit on one line", async () => {
 });
 
 test("a video can be saved", async () => {
-  const file = page.waitForEvent("download", { timeout: 120000 });
+  const file = page.waitForEvent("download", { timeout: 300000 });
   await page.evaluate(() => {
     Object.assign(tripEditor.P.set, { res: 720, fps: 30 });
     tripEditor.saveVideo([8, 8.5]);
@@ -251,7 +252,7 @@ test("while saving, the map fills the window and saving can be stopped", async (
   const box = await page.locator("#view").boundingBox();
   assert.equal(Math.round(box.width), 1280);
   assert.equal(await page.isVisible("#panel"), false);
-  await page.click("#render button");
+  await page.evaluate(() => document.querySelector("#render button").click()); // a slow computer draws too long for a real click
   assert.equal(await done, false);
   assert.equal(await page.isVisible("#panel"), true);
   assert.equal(await page.isVisible("#render"), false);
