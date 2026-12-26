@@ -154,6 +154,7 @@ class RouteLayer {
       fu = Math.fround(c.u),
       fv = Math.fround(c.v),
       k = film.H / VH,
+      thick = 0.62 * this.F.S.line,
       f = o.farZ,
       n = o.nearZ;
     gl.useProgram(this.p);
@@ -177,7 +178,7 @@ class RouteLayer {
       draw = (a, b, w, fn) => {
         gl.depthFunc(fn);
         gl.uniform2f(u.uS, a, b);
-        gl.uniform1f(u.uHW, (w * k) / 2);
+        gl.uniform1f(u.uHW, (w * k * thick) / 2);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n);
       };
     const line = (a, b, w, col, mixc, fn) => {

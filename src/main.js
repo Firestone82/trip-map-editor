@@ -199,6 +199,7 @@ const OUT = {
   pitch: (v) => `${v}°`,
   ex: (v) => `${(+v).toLocaleString(locale, { minimumFractionDigits: 1 })}×`,
   wait: (v) => `${(+v).toLocaleString(locale)} s`,
+  line: (v) => `${Math.round(v * 100)} %`,
 };
 function fillSettings() {
   const S = { ...S_() };
@@ -252,7 +253,7 @@ function change(k, v, from) {
   fillSettings();
   if (k === "col") refreshColors();
   if (k === "res" || k === "fps") return;
-  if (["title", "sub", "km", "alt", "prof", "credit", "ahead"].includes(k) && film.plan && !film.stale) {
+  if (["title", "sub", "km", "alt", "prof", "credit", "ahead", "line"].includes(k) && film.plan && !film.stale) {
     film.plan.S[k] = v;
     if (!film.play) show(film.t);
     return;

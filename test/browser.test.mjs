@@ -245,4 +245,14 @@ test("a video can be saved", async () => {
   assert.ok(data.includes("avc1") && data.length > 5000);
 });
 
+test("the line can be made thinner without preparing the film again", async () => {
+  await page.evaluate(() => {
+    const s = document.getElementById("sLine");
+    s.value = 0.5;
+    s.dispatchEvent(new Event("input"));
+  });
+  assert.equal(await page.evaluate(() => tripEditor.film.plan.S.line), 0.5);
+  assert.equal(await page.isVisible("#busy"), false);
+});
+
 test("nothing failed on the page", () => assert.deepEqual(errors, []));

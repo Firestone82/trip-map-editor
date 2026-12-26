@@ -19,13 +19,13 @@ Everything runs in the browser. There is no server, no account and no API key.
    - right click on a point: edit or delete it
    - `Shift` + click on the map: straight part off the roads
 3. **Create the map and route.** The film plays right away and can be adjusted:
-   - **Show the route:** _Whole trip_ keeps everything travelled so far, _Focus on current_ shows the current part and
+   - **Show the route:** _Whole trip_ keeps everything travelled so far, _Focus current_ shows the current part and
      the previous one faintly, _From – to_ shows only the current part
    - **Camera:** _Overview_ holds every part in one picture, _Follow route_ travels with the line and turns when a mountain
      would hide it, _Behind vehicle_ flies low behind it. Short parts are shown close up. The camera stays farther from
      fast ones, so the ground never rushes by
    - **Wait at each stop:** the camera changes its view only while the vehicle stands, then the ride starts
-   - colours per transport, background map, tilt, distance, length and labels
+   - line thickness, colours per transport, background map, tilt, distance, length and labels
 4. **Save** a video, a picture of the whole trip, the trip itself (`.json`) or a GPX file.
 
 Saving a video needs a browser with WebCodecs, so a current Chrome or Edge works best.

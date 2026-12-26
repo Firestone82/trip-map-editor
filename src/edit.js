@@ -358,14 +358,14 @@ const map = new maplibregl.Map({
         source: "trip",
         filter: ["==", ["get", "sel"], 1],
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#1c2a33", "line-width": 17 },
+        paint: { "line-color": "#1c2a33", "line-width": 13 },
       },
       {
         id: "case",
         type: "line",
         source: "trip",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#fff", "line-width": 9 },
+        paint: { "line-color": "#fff", "line-width": 6.5 },
       },
       {
         id: "core",
@@ -373,14 +373,14 @@ const map = new maplibregl.Map({
         source: "trip",
         filter: ["==", ["get", "st"], "ok"],
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": ["get", "c"], "line-width": 5 },
+        paint: { "line-color": ["get", "c"], "line-width": 3.5 },
       },
       {
         id: "wait",
         type: "line",
         source: "trip",
         filter: ["!=", ["get", "st"], "ok"],
-        paint: { "line-color": ["get", "c"], "line-width": 4, "line-dasharray": [1.5, 1.5] },
+        paint: { "line-color": ["get", "c"], "line-width": 3, "line-dasharray": [1.5, 1.5] },
       },
       {
         id: "ghost",

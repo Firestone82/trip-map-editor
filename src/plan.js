@@ -37,6 +37,7 @@ const AUTO = {
   bear: "auto",
   view: "focus",
   wait: 1.5,
+  line: 1,
   col: null,
   km: true,
   alt: null,
