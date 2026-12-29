@@ -83,7 +83,7 @@ route with WebGL, `film/overlay.ts` the labels and numbers, and `film/save.ts` s
 Every pull request and every push to `master` goes through type checking, linting, tests and a build
 ([deploy.yml](.github/workflows/deploy.yml)). The built page can be downloaded from the run as the `trip-map-editor`
 artifact, and `master` is deployed to GitHub Pages. The _Record demo_ workflow ([demo.yml](.github/workflows/demo.yml))
-records a new GIF for this page.
+is started by hand; it records a new GIF for this page and commits it to the chosen branch.
 
 ## Map services
 
