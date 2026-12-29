@@ -99,3 +99,7 @@ chosen background before any commercial use, above all for the Esri pictures.
 
 Built with [MapLibre GL JS](https://maplibre.org), [mp4-muxer](https://github.com/Vanilagy/mp4-muxer),
 [Font Awesome Free](https://fontawesome.com) icons and the Open Sans typeface.
+
+## License
+
+[MIT](LICENSE) for the code. The map services, map data, icons and typeface above keep their own terms.
