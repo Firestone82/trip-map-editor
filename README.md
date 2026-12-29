@@ -1,9 +1,19 @@
 # Trip map editor
 
+[![Build and deploy](https://github.com/Firestone82/trip-map-editor/actions/workflows/deploy.yml/badge.svg?branch=master)](https://github.com/Firestone82/trip-map-editor/actions/workflows/deploy.yml)
+[![Live demo](https://img.shields.io/badge/live-demo-d7263d)](https://firestone82.github.io/trip-map-editor/)
+[![Last commit](https://img.shields.io/github/last-commit/Firestone82/trip-map-editor)](https://github.com/Firestone82/trip-map-editor/commits/master)
+[![TypeScript](https://img.shields.io/github/package-json/dependency-version/Firestone82/trip-map-editor/dev/typescript?logo=typescript&logoColor=white&label=TypeScript&color=3178c6)](tsconfig.json)
+[![Sass](https://img.shields.io/badge/Sass-SCSS-cc6699?logo=sass&logoColor=white)](src/scss)
+[![MapLibre GL JS](https://img.shields.io/badge/MapLibre-GL%20JS-396cb2?logo=maplibre&logoColor=white)](https://maplibre.org)
+[![Code style: Prettier](https://img.shields.io/badge/code_style-Prettier-f7b93e?logo=prettier&logoColor=black)](.prettierrc.json)
+
 Plan a trip on a map and turn it into an animated 3D map: a vehicle rides the route over real terrain, with stops,
 kilometres and heights. The result can be saved as an MP4 video (Full HD or 4K) or as a picture.
 
 **Live:** https://firestone82.github.io/trip-map-editor/
+
+![A trip from Prague to Beroun: the route in the editor, then the animated 3D map](docs/demo.gif)
 
 Everything runs in the browser. There is no server, no account and no API key.
 
@@ -32,27 +42,48 @@ Saving a video needs a browser with WebCodecs, so a current Chrome or Edge works
 
 ## Development
 
+Needs Node.js 22.18 or newer, which runs the TypeScript scripts directly.
+
 ```bash
 npm install
 npm run dev           # http://localhost:5173, builds again after every change
 npm run build         # one self-contained dist/index.html, also works from disk
-npm run lint
+npm run typecheck     # TypeScript in strict mode
+npm run lint          # ESLint and Prettier
 npm test              # unit tests
 npm run test:browser  # needs a build and an installed Chrome (or CHROME=/path/to/chrome)
+npm run demo          # records docs/demo.gif; needs a build, Chrome, ffmpeg and the internet
 ```
 
-Every push to `master` is checked, built and deployed to GitHub Pages.
+### Project layout
 
-| File            | What it does                                                                          |
-| --------------- | ------------------------------------------------------------------------------------- |
-| `src/state.js`  | the trip, editor and film state                                                       |
-| `src/i18n.js`   | Czech source texts and the English dictionary                                         |
-| `src/core.js`   | geometry, transports, routing services, terrain heights                               |
-| `src/edit.js`   | editing map, list of stops, menus, opening and saving files                           |
-| `src/camera.js` | camera modes: distance, direction and terrain that would hide the route               |
-| `src/plan.js`   | turns a trip into a film: timing, camera path and label positions for every moment    |
-| `src/film.js`   | draws the film (MapLibre terrain, WebGL route line, canvas labels), player and export |
-| `src/main.js`   | connects the page with the modules                                                    |
+```text
+src/
+  html/       index.html and the parts it includes (<!-- include name.html -->)
+  scss/       main.scss and one file per area of the page
+  ts/
+    main.ts   connects the page with the modules
+    state.ts  the trip, editor and film state
+    types.ts  types shared by the modules
+    i18n.ts   Czech source texts and the English dictionary
+    core/     helpers: numbers, geometry, texts, page elements, transports
+    services/ routing, the drawn map and terrain heights
+    editor/   editing map, list of stops, searching places, opening and saving files
+    film/     planning, camera, labels, drawing, player, settings and export
+scripts/      build, development server and recording of the demo
+test/         unit tests and browser tests with mocked map services
+```
+
+The film is made in steps: `film/plan.ts` turns the trip into timing and a camera path with the help of
+`film/camera.ts`, `film/labels.ts` and `film/places.ts`. `film/film.ts` then plays it: `film/route-layer.ts` draws the
+route with WebGL, `film/overlay.ts` the labels and numbers, and `film/save.ts` saves the video or picture.
+
+### CI/CD
+
+Every pull request and every push to `master` goes through type checking, linting, tests and a build
+([deploy.yml](.github/workflows/deploy.yml)). The built page can be downloaded from the run as the `trip-map-editor`
+artifact, and `master` is deployed to GitHub Pages. The _Record demo_ workflow ([demo.yml](.github/workflows/demo.yml))
+records a new GIF for this page.
 
 ## Map services
 
