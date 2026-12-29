@@ -1,0 +1,63 @@
+@use "variables" as *;
+
+:root {
+  --ink: #{$ink};
+  --muted: #5a6a74;
+  --line: #d8dfe2;
+  --soft: #eef2f3;
+  --red: #d7263d;
+  --red-d: #b51c31;
+  --green: #1a8054;
+  --focus: #1c54b0;
+  --panel: 392px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  overflow: hidden;
+  color: var(--ink);
+  background: #fff;
+  font:
+    15px/1.45 "Open Sans",
+    sans-serif;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+svg.i {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  flex: none;
+  display: block;
+}

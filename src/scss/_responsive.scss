@@ -1,0 +1,19 @@
+@use "variables" as *;
+
+@media (max-width: $small-screen) {
+  body {
+    flex-direction: column-reverse;
+  }
+  #panel {
+    width: 100%;
+    height: 52%;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  :root {
+    --panel: 0px;
+  }
+  #right {
+    min-height: 0;
+  }
+}

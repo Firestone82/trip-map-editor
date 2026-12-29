@@ -1,0 +1,192 @@
+/* mode of travel */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+
+  button {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 8px 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.1;
+  }
+
+  svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  button:hover {
+    background: var(--soft);
+  }
+
+  button[aria-pressed="true"] {
+    background: var(--c);
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+/* itinerary: the line is painted like a trail mark, in the colour of the transport */
+#trip {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+
+  .ic {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 2.5px solid var(--ink);
+    border-radius: 50%;
+    background: #fff;
+    font-size: 15px;
+    padding: 0;
+
+    &:hover {
+      background: var(--soft);
+    }
+  }
+
+  input {
+    min-width: 0;
+    width: 100%;
+    padding: 7px 8px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: none;
+    font-weight: 700;
+    font-size: 16px;
+
+    &:hover {
+      border-color: var(--line);
+    }
+
+    &:focus {
+      outline: 0;
+      border-color: var(--ink);
+      background: #fff;
+    }
+
+    &::placeholder {
+      font-weight: 400;
+      color: #7c8a92;
+    }
+  }
+}
+
+.x {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #87949b;
+  font-size: 13px;
+
+  &:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+}
+
+.leg {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: 7px;
+  cursor: pointer;
+
+  .mark {
+    justify-self: center;
+    align-self: stretch;
+    width: 15px;
+    margin: 3px 0;
+    background: linear-gradient(90deg, #fff 0 4px, var(--c) 4px 11px, #fff 11px);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  select {
+    max-width: 150px;
+    padding: 5px 6px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: none;
+    color: var(--muted);
+
+    &:hover {
+      border-color: var(--line);
+    }
+  }
+
+  .km {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    padding-right: 8px;
+  }
+
+  &.bad .km {
+    color: var(--red);
+    font-weight: 600;
+  }
+
+  &:hover {
+    background: var(--soft);
+  }
+
+  &.sel {
+    background: #e3eaed;
+
+    .km {
+      color: var(--ink);
+      font-weight: 700;
+    }
+  }
+}
+
+#sum {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+
+  b {
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 800;
+  }
+}
+
+#hint {
+  margin: 0;
+  padding: 0 0 0 20px;
+
+  li {
+    padding: 4px 0;
+  }
+}

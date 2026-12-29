@@ -1,0 +1,106 @@
+<div class="pane" id="paneFilm" hidden>
+  <div class="sec">
+    <div class="f">
+      <label for="sTitle">Nadpis</label><input type="text" id="sTitle" data-s="title" placeholder="podle názvu cesty" />
+    </div>
+    <div class="f">
+      <label for="sSub">Pod nadpisem</label
+      ><input type="text" id="sSub" data-s="sub" placeholder="např. datum nebo firma" />
+    </div>
+    <div class="f">
+      <label for="sBase">Podklad</label
+      ><select id="sBase" data-s="base"></select>
+    </div>
+  </div>
+  <div class="sec">
+    <h2>Ukázat trasu</h2>
+    <div class="seg tall" data-seg="view">
+      <button data-v="all" data-i="route">Celá cesta</button
+      ><button data-v="focus" data-i="location-crosshairs">Aktuální úsek</button
+      ><button data-v="part" data-i="arrow-right-long">Odkud kam</button>
+    </div>
+    <p class="note" id="viewNote"></p>
+    <div class="f">
+      <label for="sLine">Tloušťka trasy</label>
+      <div class="sl">
+        <input type="range" id="sLine" data-s="line" min=".4" max="2.4" step=".1" /><output></output>
+      </div>
+    </div>
+    <div class="f">
+      <label for="sWait">Čekat na zastávce</label>
+      <div class="sl"><input type="range" id="sWait" data-s="wait" min="0" max="8" step=".5" /><output></output></div>
+    </div>
+    <p class="note">Kamera se mezitím přesune k dalšímu úseku.</p>
+  </div>
+  <div class="sec">
+    <h2>Kamera</h2>
+    <div class="seg tall" data-seg="cam">
+      <button data-v="still" data-i="binoculars">Přehled</button
+      ><button data-v="follow" data-i="video">Podél trasy</button
+      ><button data-v="chase" data-i="location-arrow">Za vozidlem</button>
+    </div>
+    <p class="note" id="camNote"></p>
+    <div class="f" id="rowBear">
+      <label for="sBear">Pohled na</label
+      ><select id="sBear" data-s="bear">
+        <option value="auto">podle terénu</option>
+        <option value="0">sever</option>
+        <option value="45">severovýchod</option>
+        <option value="90">východ</option>
+        <option value="135">jihovýchod</option>
+        <option value="180">jih</option>
+        <option value="225">jihozápad</option>
+        <option value="270">západ</option>
+        <option value="315">severozápad</option>
+      </select>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="f">
+      <label for="sLen">Délka</label>
+      <div class="sl"><input type="range" id="sLen" data-s="len" min="10" max="900" step="1" /><output></output></div>
+    </div>
+    <div class="f">
+      <label for="sDist">Vzdálenost</label>
+      <div class="sl"><input type="range" id="sDist" data-s="dist" min="-1" max="1" step=".05" /><output></output></div>
+    </div>
+    <div class="f">
+      <label for="sPitch">Sklon</label>
+      <div class="sl"><input type="range" id="sPitch" data-s="pitch" min="0" max="74" step="1" /><output></output></div>
+    </div>
+    <div class="f">
+      <label for="sEx">Výška hor</label>
+      <div class="sl"><input type="range" id="sEx" data-s="ex" min="1" max="2.5" step=".1" /><output></output></div>
+    </div>
+  </div>
+  <div class="sec">
+    <label class="ck"><input type="checkbox" data-s="km" />Ujeté kilometry</label>
+    <label class="ck"><input type="checkbox" data-s="alt" />Nadmořská výška</label>
+    <label class="ck"><input type="checkbox" data-s="prof" />Výškový profil</label>
+    <label class="ck"><input type="checkbox" data-s="towns" />Názvy měst, hor a jezer</label>
+    <label class="ck"><input type="checkbox" data-s="border" />Hranice států</label>
+    <label class="ck"><input type="checkbox" data-s="ahead" />Trasa předem tence</label>
+    <label class="ck"><input type="checkbox" data-s="colors" />Barva trasy podle dopravy</label>
+    <label class="ck"><input type="checkbox" data-s="intro" />Na začátku pohled na celou cestu</label>
+    <label class="ck"><input type="checkbox" data-s="outro" />Na konci pohled na celou cestu</label>
+    <label class="ck"><input type="checkbox" data-s="credit" />Zdroje map v rohu</label>
+  </div>
+  <div class="sec">
+    <h2>Barvy dopravy</h2>
+    <div id="cols"></div>
+    <button class="btn" id="colReset">Původní barvy</button>
+  </div>
+  <div class="sec">
+    <div class="f">
+      <label>Rozlišení</label>
+      <div class="seg" data-seg="res"><button data-v="1080">Full HD</button><button data-v="2160">4K</button></div>
+    </div>
+    <div class="f">
+      <label>Snímků za s</label>
+      <div class="seg" data-seg="fps">
+        <button data-v="24">24</button><button data-v="25">25</button><button data-v="30">30</button
+        ><button data-v="60">60</button>
+      </div>
+    </div>
+  </div>
+</div>

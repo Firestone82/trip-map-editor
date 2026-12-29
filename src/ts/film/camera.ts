@@ -1,15 +1,18 @@
-import { Dem, EARTH, RAD, clamp, latOf, lerp, ss } from "./core.js";
+import type { Breath, Camera, CameraPath, Height, Part, Plan, Spot, XY } from "../types.ts";
+import { EARTH, latOf } from "../core/geo.ts";
+import { RAD, clamp, lerp, ss } from "../core/math.ts";
+import { Dem } from "../services/terrain.ts";
 
 /* ---------- camera: how far it is, where it looks and which way it turns ---------- */
-const FOV = 36.87 * RAD,
+export const FOV = 36.87 * RAD,
   VW = 3840,
   VH = 2160,
   FL = (0.5 * VH) / Math.tan(FOV / 2); // all drawing sizes are in 4K units
 // The camera keeps so far that the vehicle needs this many seconds to go as far as the camera is from it. A travelling
 // camera moves the whole picture, and ground that runs too fast looks blurred.
 const PACE = 7.5;
-const mpu = (v) => EARTH * Math.cos(latOf(v) * RAD); // metres per map unit at map height v
-function camPoint(c, u, v, z) {
+export const mpu = (v: number) => EARTH * Math.cos(latOf(v) * RAD); // metres per map unit at map height v
+export function camPoint(c: Camera, u: number, v: number, z: number) {
   // -> screen x,y (4K units) and depth in metres
   const k = mpu(c.v),
     dx = (u - c.u) * k,
@@ -24,16 +27,27 @@ function camPoint(c, u, v, z) {
     d = y * sp - dz * cp + c.D;
   return { x: VW / 2 + (FL * x) / d, y: VH / 2 - (FL * (y * cp + dz * sp)) / d, d };
 }
-const angDiff = (a, b) => ((((b - a + 180) % 360) + 360) % 360) - 180,
-  apart = (a, b) => (1 - Math.cos((a - b) * RAD)) / 2; // 0 = same direction, 1 = opposite
+export const angDiff = (a: number, b: number) => ((((b - a + 180) % 360) + 360) % 360) - 180,
+  apart = (a: number, b: number) => (1 - Math.cos((a - b) * RAD)) / 2; // 0 = same direction, 1 = opposite
 
 /* ---------- a picture that holds a piece of the route ---------- */
-const FRAME = [640, 500, 620],
-  WHOLE = [430, 430, 470]; // free edge around the route: sides, top, bottom
-const overview = (F, b) => frame(F, 0, F.U.length - 1, b, Math.min(+F.S.pitch, 46), WHOLE);
-function frame(F, i0, i1, b, p, [mx_, mt, mb], dots = 260) {
+type Edge = [sides: number, top: number, bottom: number];
+/** The part of the plan that is known before the camera is chosen. */
+type RouteShape = Pick<Plan, "U" | "V" | "Z" | "M" | "S">;
+export const FRAME: Edge = [640, 500, 620],
+  WHOLE: Edge = [430, 430, 470]; // free edge around the route: sides, top, bottom
+export const overview = (F: RouteShape, b: number) => frame(F, 0, F.U.length - 1, b, Math.min(+F.S.pitch, 46), WHOLE);
+export function frame(
+  F: RouteShape,
+  i0: number,
+  i1: number,
+  b: number,
+  p: number,
+  [mx_, mt, mb]: Edge,
+  dots = 260,
+): Camera {
   // camera that sees the route points i0..i1
-  const I = [];
+  const I: number[] = [];
   for (let i = i0; i < i1; i += Math.max(1, Math.floor((i1 - i0) / dots))) I.push(i);
   I.push(i1);
   const c = { u: 0, v: 0, D: 1e4, b, p, el: 0 };
@@ -99,12 +113,12 @@ function frame(F, i0, i1, b, p, [mx_, mt, mb], dots = 260) {
 
 /* ---------- mountains in the way ---------- */
 // heights around one part, as fine as its picture needs
-async function loadGround(F, r) {
+export async function loadGround(F: Plan, r: Part) {
   const k = mpu(F.V[r.i0]),
     R = r.D / k,
     z = clamp(Math.floor(Math.log2((k * 64) / (256 * r.D))), 4, 13),
     step = (0.4 * 256 * r.D) / 64 / k,
-    Q = [];
+    Q: XY[] = [];
   let u = 9,
     v = 9;
   for (let i = r.i0; i <= r.i1; i++) {
@@ -119,7 +133,7 @@ async function loadGround(F, r) {
     return a === null ? F.h(u, v) : a * F.ex;
   };
 }
-const eyeOf = (c) => {
+export const eyeOf = (c: Camera): Spot => {
   const back = (c.D * Math.sin(c.p * RAD)) / mpu(c.v);
   return {
     u: c.u - back * Math.sin(c.b * RAD),
@@ -127,20 +141,20 @@ const eyeOf = (c) => {
     z: c.el + c.D * Math.cos(c.p * RAD),
   };
 };
-function blocked(h, e, q, D) {
+export function blocked(h: Height, e: Spot, q: Spot, D: number) {
   for (let j = 1; j < 14; j++) {
     const f = j / 15;
     if (lerp(e.z, q.z, f) < h(lerp(e.u, q.u, f), lerp(e.v, q.v, f)) + 0.016 * D * (1 - f)) return true;
   }
   return false;
 }
-const under = (h, e, D) => e.z < h(e.u, e.v) + 0.07 * D;
+export const under = (h: Height, e: Spot, D: number) => e.z < h(e.u, e.v) + 0.07 * D;
 
 /* ---------- distance of every part ---------- */
 const TURNS = Array.from({ length: 24 }, (_, i) => i * 15);
 // still camera: from which side the part is seen best; hid[i] = price of the direction TURNS[i]
-function bestSides(F, r) {
-  const I = [];
+export function bestSides(F: Plan, r: Part) {
+  const I: number[] = [];
   for (let i = r.i0; i <= r.i1; i += Math.max(1, Math.floor((r.i1 - r.i0) / 24))) I.push(i);
   const C = TURNS.map((b) => frame(F, r.i0, r.i1, b, +F.S.pitch, FRAME, 40)),
     near = Math.min(...C.map((c) => c.D));
@@ -150,11 +164,11 @@ function bestSides(F, r) {
     return n / I.length + 0.4 * (c.D / near - 1) + 0.12 * apart(c.b, 0) + (under(r.h, e, c.D) ? 0.3 : 0);
   });
 }
-function side(R, before) {
+export function side(R: Part[], before: number) {
   let best = 0,
     e = 1e9;
   TURNS.forEach((b, i) => {
-    const s = R.reduce((a, r) => a + r.hid[i], 0) / R.length + 0.4 * apart(b, before);
+    const s = R.reduce((a, r) => a + r.hid![i], 0) / R.length + 0.4 * apart(b, before);
     if (s < e) {
       e = s;
       best = b;
@@ -162,8 +176,8 @@ function side(R, before) {
   });
   return best;
 }
-const speed = (r) => Math.max(...r.pieces.map((p) => ((p.k1 - p.k0) * 1000) / p.T)); // metres of the route in a second of the film
-function distances(F, R, far) {
+const speed = (r: Part) => Math.max(...r.pieces.map((p) => ((p.k1 - p.k0) * 1000) / p.T)); // metres of the route in a second of the film
+export function distances(F: Plan, R: Part[], far: number) {
   const S = F.S,
     top = Math.max(500, F.over.D * 0.9);
   if (S.cam !== "still") {
@@ -185,7 +199,7 @@ function distances(F, R, far) {
   // neighbours that fit into one picture share it: no zooming out and in again
   for (let i = 0; i < R.length;) {
     let j = i,
-      best = null,
+      best: { f: Camera; D: number; b: number } | null = null,
       lo = R[i].D,
       hi = R[i].D;
     while (j + 1 < R.length && R[j + 1].k1 - R[i].k0 < 400) {
@@ -207,7 +221,7 @@ function distances(F, R, far) {
   keepNear(R, 1.6, (a, b) => Math.max(a, b));
   for (const r of R) r.w = ss(r.c.D / r.D, 1.08, 1.9); // 0 = the picture stands, 1 = the camera travels with the vehicle
 }
-function keepNear(R, ratio, pick) {
+function keepNear(R: Part[], ratio: number, pick: (nearest: number, farthest: number) => number) {
   // neighbours with nearly the same distance keep one
   for (let i = 0; i < R.length;) {
     let j = i,
@@ -222,7 +236,7 @@ function keepNear(R, ratio, pick) {
     i = j + 1;
   }
 }
-function moveTime(a, b) {
+export function moveTime(a: Part, b: Part) {
   // how long the camera needs to change from one part to the next, so that the eye can follow
   const z = Math.abs(Math.log2(b.D / a.D));
   if (a.w === 1 && b.w === 1) return z < 0.03 ? 0 : clamp(1.3 + z * 1.4, 1.8, 8);
@@ -236,13 +250,18 @@ function moveTime(a, b) {
 /* ---------- which way the travelling camera looks ---------- */
 // Goes through the film second by second and finds the calmest turning that keeps the vehicle, the line just drawn
 // and the road ahead in sight. A = the camera without its direction, for every frame.
-async function turning(F, A, fps, breath) {
+export async function turning(
+  F: Plan,
+  A: Pick<CameraPath, "u" | "v" | "el" | "D">,
+  fps: number,
+  breath: Breath,
+): Promise<(x: number) => number> {
   const chase = F.S.cam === "chase",
     n = 48,
     deg = 360 / n,
     G = Math.ceil((A.u.length - 1) / fps) + 1,
-    price = [],
-    from = [];
+    price: Float64Array[] = [],
+    from: Int8Array[] = [];
   let old = new Float64Array(n);
   for (let g = 0; g < G; g++) {
     const i = Math.min(A.u.length - 1, g * fps),
@@ -260,7 +279,7 @@ async function turning(F, A, fps, breath) {
       dy = (a.v - b.v) * k,
       head = Math.atan2(dx, dy) / RAD,
       sure = clamp(Math.hypot(dx, dy) / (0.62 * D), 0, 1),
-      Q = [[F.at(km), 3]];
+      Q: [Spot, number][] = [[F.at(km), 3]];
     for (const s of [-3, -2, -1, 1, 2, 3, 4]) {
       const j = clamp(i + s * fps, 0, A.u.length - 1);
       if (Math.abs(F.s[j] - km) > 1e-6) Q.push([F.at(F.s[j]), s < 0 ? 1 : 0.7]);
@@ -302,31 +321,9 @@ async function turning(F, A, fps, breath) {
     b = (b - d + n) % n;
   }
   const turn = Math.round(B[0] / 360) * 360; // start near zero
-  return (x) => {
+  return (x: number) => {
     const y = clamp(x, 0, G - 1),
       g = Math.min(G - 2, Math.floor(y));
     return lerp(B[g], B[g + 1], y - g) - turn;
   };
 }
-
-export {
-  FL,
-  FRAME,
-  TURNS,
-  VH,
-  VW,
-  angDiff,
-  bestSides,
-  blocked,
-  camPoint,
-  distances,
-  eyeOf,
-  frame,
-  loadGround,
-  moveTime,
-  mpu,
-  overview,
-  side,
-  turning,
-  under,
-};
