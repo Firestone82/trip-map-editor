@@ -4,19 +4,25 @@
   "private": true,
   "type": "module",
   "description": "Browser editor that turns a trip into an animated 3D map and saves it as a video",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.ts",
+    "dev": "node scripts/dev.ts",
+    "typecheck": "tsc && tsc -p tsconfig.node.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "node --test test/unit.test.mjs",
-    "test:browser": "node --test test/browser.test.mjs"
+    "test": "node --test test/unit.test.ts",
+    "test:browser": "node --test test/browser.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@fontsource/open-sans": "^6.0.0",
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@mapbox/vector-tile": "^3.0.0",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
@@ -24,6 +30,9 @@
     "mp4-muxer": "^5.2.2",
     "pbf": "^5.2.1",
     "playwright-core": "^1.66.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "sass": "^2.3.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

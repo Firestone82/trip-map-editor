@@ -1,14 +1,14 @@
 /* ---------- Czech and English texts: the source texts are Czech, this is the English dictionary ---------- */
 const LANG_KEY = "mapa-a-trasa-lang";
-const lang = (() => {
-  let l = null;
+export const lang = (() => {
+  let l: string | null = null;
   try {
     l = localStorage.getItem(LANG_KEY);
   } catch (_) {}
   return l || ((navigator.language || "").toLowerCase().match(/^(cs|sk)/) ? "cs" : "en");
 })();
-const locale = lang === "cs" ? "cs-CZ" : "en-GB";
-const EN = {
+export const locale = lang === "cs" ? "cs-CZ" : "en-GB";
+export const EN: Record<string, string> = {
   "Mapa a trasa": "Map and route",
   "Název cesty": "Trip name",
   Cesta: "Trip",
@@ -207,18 +207,18 @@ const EN = {
   Oddálit: "Zoom out",
 };
 // texts for the page; {name} parts are filled from o
-const t = (s, o) => {
+export const t = (s: string, o?: Record<string, string | number>) => {
   let r = lang === "en" ? (EN[s] ?? s) : s;
-  if (o) for (const k in o) r = r.replace(`{${k}}`, o[k]);
+  if (o) for (const k in o) r = r.replace(`{${k}}`, String(o[k]));
   return r;
 };
-class UserError extends Error {} // its text is meant for the person using the editor
-function translatePage(root) {
+export class UserError extends Error {} // its text is meant for the person using the editor
+export function translatePage(root: HTMLElement) {
   if (lang === "cs") return;
   document.documentElement.lang = "en";
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (w.nextNode()) {
-    const n = w.currentNode,
+    const n = w.currentNode as Text,
       s = n.data.trim().replace(/\s+/g, " ");
     if (s && EN[s]) n.data = n.data.replace(n.data.trim(), EN[s]);
   }
@@ -229,11 +229,9 @@ function translatePage(root) {
     }
   document.title = t(document.title);
 }
-function setLang(l) {
+export function setLang(l: string) {
   try {
     localStorage.setItem(LANG_KEY, l);
   } catch (_) {}
   location.reload();
 }
-
-export { EN, UserError, lang, locale, setLang, t, translatePage };

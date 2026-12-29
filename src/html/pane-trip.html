@@ -1,0 +1,40 @@
+<div class="pane" id="paneTrip">
+  <div class="sec">
+    <form id="find" role="search">
+      <input
+        id="q"
+        type="text"
+        placeholder="Najděte místo a přidejte ho do cesty"
+        aria-label="Najít místo"
+        autocomplete="off"
+      /><button aria-label="Hledat" data-i="magnifying-glass"></button>
+      <ul id="hits" hidden></ul>
+    </form>
+  </div>
+  <div class="sec">
+    <h2>Doprava na dalším úseku</h2>
+    <div class="modes" id="modes"></div>
+  </div>
+  <div class="sec">
+    <ol id="trip"></ol>
+    <ul id="hint">
+      <li>
+        <b>Klikněte do mapy</b> a přidejte začátek, pak další body. Cesta se sama povede po silnicích, cyklotrasách nebo
+        stezkách.
+      </li>
+      <li><b>Klikněte na trasu</b> a úsek se ukáže vlevo. Tažením trasy ji povedete jinudy.</li>
+      <li><b>Pravým tlačítkem</b> na trase přidáte zastávku nebo úsek smažete.</li>
+      <li><b>Shift + klik</b> nakreslí rovný úsek mimo cesty.</li>
+    </ul>
+    <div id="sum" hidden><b id="km">0</b><span id="kmu">km</span></div>
+  </div>
+  <div class="sec">
+    <div class="row">
+      <button class="btn" id="open" data-i="folder-open">Otevřít</button
+      ><button class="btn" id="save" data-i="floppy-disk">Uložit</button
+      ><button class="btn" id="gpx" data-i="download">GPX</button>
+      <input type="file" id="file" accept=".gpx,.json,.kml,.geojson" hidden />
+    </div>
+    <p class="note">Otevřít umí uloženou cestu i GPX nebo KML z Mapy.com, hodinek nebo telefonu.</p>
+  </div>
+</div>

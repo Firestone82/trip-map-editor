@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { virtual } from "../scripts/build.mjs";
+import { readPage, sources, virtual } from "../scripts/build.ts";
+import type * as Dictionary from "../src/ts/i18n.ts";
+import type * as Dom from "../src/ts/core/dom.ts";
+import type * as Geo from "../src/ts/core/geo.ts";
+import type * as Numbers from "../src/ts/core/math.ts";
+import type * as Places from "../src/ts/film/places.ts";
+import type * as Terrain from "../src/ts/services/terrain.ts";
+import type * as Transport from "../src/ts/core/transport.ts";
 
-const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+type Core = Pick<typeof Dictionary, "EN"> &
+  Pick<typeof Dom, "icon"> &
+  typeof Geo &
+  typeof Numbers &
+  Pick<typeof Places, "rankPeaks"> &
+  typeof Terrain &
+  typeof Transport;
 
-async function load(entry) {
+// the modules as the page gets them, icons included
+async function load(entry: string): Promise<Core> {
   const out = await build({
-    stdin: { contents: entry, resolveDir: new URL("../src", import.meta.url).pathname },
+    stdin: { contents: entry, resolveDir: fileURLToPath(new URL("../src/ts", import.meta.url)), loader: "ts" },
     bundle: true,
     format: "esm",
     write: false,
@@ -16,18 +31,26 @@ async function load(entry) {
   });
   return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
 }
-globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }; // plan.js measures texts on a canvas
-const core = await load(
-  'export * from "./core.js"; export { EN } from "./i18n.js"; export { rankPeaks } from "./plan.js";',
-);
+Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => ({}) }) } }); // labels.ts measures texts on a canvas
+const core = await load(`
+  export * from "./core/geo.ts";
+  export * from "./core/math.ts";
+  export * from "./core/transport.ts";
+  export * from "./services/terrain.ts";
+  export { icon } from "./core/dom.ts";
+  export { rankPeaks } from "./film/places.ts";
+  export { EN } from "./i18n.ts";
+`);
 
 const SAME = ["GPX", "Full HD"]; // written the same way in both languages
 test("every text of the page has an English version", () => {
-  const missing = new Set();
-  for (const file of ["core", "edit", "plan", "film", "main"])
-    for (const [, s] of read(`${file}.js`).matchAll(/\btr?\(\s*"((?:[^"\\]|\\.)*)"/g))
-      if (!(s in core.EN)) missing.add(`${file}.js: ${s}`);
-  const html = read("index.html")
+  const missing = new Set<string>();
+  for (const file of sources())
+    for (const [, s] of fs
+      .readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+      .matchAll(/\btr?\(\s*"((?:[^"\\]|\\.)*)"/g))
+      if (!(s in core.EN)) missing.add(`${file}: ${s}`);
+  const html = readPage()
     .replace(/<(style|script|svg)[\s\S]*?<\/\1>/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
   for (const [, raw] of html.matchAll(/>([^<]+)</g)) {
@@ -61,7 +84,7 @@ test("map coordinates convert there and back", () => {
   for (const [lng, lat] of [
     [14.42, 50.09],
     [-70.3, -33.4],
-  ]) {
+  ] as const) {
     assert.ok(Math.abs(core.lngOf(core.mx(lng)) - lng) < 1e-9);
     assert.ok(Math.abs(core.latOf(core.my(lat)) - lat) < 1e-9);
   }
@@ -73,7 +96,7 @@ test("only mountains that stand out get a name", () => {
     x = 2180,
     y = 1460,
     metres = (core.EARTH * Math.cos(core.latOf(y / n) * core.RAD)) / n / 256, // size of a pixel of the tile
-    at = (px, py) => ({ u: (x + px / 256) / n, v: (y + py / 256) / n }),
+    at = (px: number, py: number) => ({ u: (x + px / 256) / n, v: (y + py / 256) / n }),
     cones = [
       [80, 80, 3000],
       [200, 80, 2500],
@@ -83,7 +106,7 @@ test("only mountains that stand out get a name", () => {
     for (let i = 0; i < 256; i++)
       h[j * 256 + i] = Math.max(1000, ...cones.map(([a, b, top]) => top - Math.hypot(i - a, j - b) * metres * 0.7));
   core.Dem.T.set(core.Dem.key(z, x, y), { h });
-  const peak = (n, px, py, ele) => ({ n, ele, pr: 0, far: 0, ...at(px, py) }),
+  const peak = (n: string, px: number, py: number, ele: number) => ({ n, ele, pr: 0, far: 0, ...at(px, py) }),
     L = [
       peak("Shoulder", 88, 80, 2850),
       peak("Neighbour", 200, 80, 2500),

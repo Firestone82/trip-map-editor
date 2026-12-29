@@ -1,0 +1,28 @@
+<aside id="panel">
+  <div id="head">
+    <div id="lang"><button data-l="cs">CZ</button><button data-l="en">EN</button></div>
+    <input
+      id="name"
+      type="text"
+      placeholder="Název cesty"
+      aria-label="Název cesty"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabTrip" aria-selected="true">Cesta</button
+      ><button role="tab" id="tabFilm" aria-selected="false">Mapa a animace</button>
+    </div>
+  </div>
+  <!-- include pane-trip.html -->
+  <!-- include pane-film.html -->
+  <div id="foot">
+    <button class="btn big" id="go" disabled>Vytvořit mapu a trasu</button>
+    <div id="footFilm" hidden>
+      <button class="btn big" id="mp4" data-i="film">Uložit video</button>
+      <div class="row">
+        <button class="btn" id="png" data-i="image">Uložit obrázek mapy</button>
+      </div>
+    </div>
+  </div>
+</aside>

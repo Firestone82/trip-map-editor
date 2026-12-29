@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, before, test } from "node:test";
-import { chromium } from "playwright-core";
-import { mockServices } from "./mocks.mjs";
+import { type Browser, type Page, chromium } from "playwright-core";
+import type { FilmSettings, LngLat, Mode, Rect } from "../src/ts/types.ts";
+import type * as Main from "../src/ts/main.ts";
+import { mockServices } from "./mocks.ts";
 
-let browser, page;
-const errors = [];
+// window.tripEditor of the page
+declare const tripEditor: typeof Main.tripEditor;
+
+let browser: Browser, page: Page;
+const errors: string[] = [];
 
 const trip = () =>
   page.evaluate(() => ({
@@ -16,20 +21,20 @@ const trip = () =>
 const solved = () => page.waitForFunction(() => tripEditor.P.legs.every((l) => l.st === "ok"));
 const filmReady = () =>
   page.waitForFunction(
-    () => tripEditor.film.plan && !tripEditor.film.stale && document.getElementById("busy").hidden,
+    () => tripEditor.film.plan && !tripEditor.film.stale && document.getElementById("busy")!.hidden,
     null,
     { timeout: 120000 },
   );
 // a place on the screen in the middle of a leg
-const middleOf = (leg) =>
-  page.evaluate((leg) => {
-    const g = tripEditor.P.legs[leg].g,
+const middleOf = (leg: number) =>
+  page.evaluate((leg): [number, number] => {
+    const g = tripEditor.P.legs[leg].g!,
       p = tripEditor.map.project(g[Math.floor(g.length / 2)]),
       r = tripEditor.map.getContainer().getBoundingClientRect();
     return [p.x + r.left, p.y + r.top];
   }, leg);
 
-const film = async (set) => {
+const film = async (set: Partial<FilmSettings>) => {
   await page.click("#tabFilm");
   await page.evaluate((set) => {
     tripEditor.film.auto = false;
@@ -40,7 +45,7 @@ const film = async (set) => {
   await filmReady();
 };
 
-const STOPS = [
+const STOPS: [name: string, ...LngLat][] = [
   ["Alfa", 14.0, 50.0],
   ["Beta", 14.3, 50.12],
   ["Gama", 14.62, 50.02],
@@ -63,7 +68,7 @@ before(async () => {
   await page.click("#s1");
   await page.evaluate((stops) => {
     const e = tripEditor,
-      modes = ["car", "boat", "walk"];
+      modes: Mode[] = ["car", "boat", "walk"];
     e.setTrip({
       name: "Test trip",
       pts: stops.map(([name, ...ll], i) => ({ id: "p" + i, ll, name, stop: true, ic: "location-dot", pause: null })),
@@ -124,20 +129,21 @@ for (const [view, lines] of [
   ["all", ["done"]],
   ["focus", ["done", "dim"]],
   ["part", ["done"]],
-])
+] as const)
   test(`film, view "${view}": labels keep free of each other and of the vehicle, zoom only while standing`, async () => {
     await film({ view, cam: "follow" });
     const seen = await page.evaluate(() => {
       const { film, camPoint, stopState, tagRect } = tripEditor,
-        F = film.plan,
-        problems = [];
-      const over = (a, b) =>
+        F = film.plan!,
+        problems: string[] = [];
+      const over = (a: Rect, b: Rect) =>
         Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 10 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 10;
       for (let t = 0; t < F.T; t += 0.25) {
         const c = F.cam(t),
           q = F.at(F.kmAt(t)),
           p = camPoint(c, q.u, q.v, q.z),
-          boxes = t > F.t1 && c.o < 0.5 ? [["vehicle", [p.x - 80, p.y - 215, p.x + 80, p.y - 20]]] : [];
+          boxes: [string, Rect][] =
+            t > F.t1 && c.o < 0.5 ? [["vehicle", [p.x - 80, p.y - 215, p.x + 80, p.y - 20]]] : [];
         for (const s of F.stops) {
           const st = stopState(F, s, t, c),
             a = camPoint(c, s.u, s.v, s.z);
@@ -168,13 +174,19 @@ for (const [view, lines] of [
     assert.equal(seen.from, seen.parts[{ all: 0, focus: 1, part: 2 }[view]]);
   });
 
-for (const cam of ["still", "follow", "chase"])
+for (const cam of ["still", "follow", "chase"] as const)
   test(`camera "${cam}": moves calmly and keeps the vehicle in the picture`, async () => {
     await film({ view: "focus", cam });
     const seen = await page.evaluate(() => {
       const { film, camPoint } = tripEditor,
-        F = film.plan,
-        out = { problems: [], fastest: 0, turn: 0, travels: 0, shortest: Math.min(...F.parts.map((r) => r.t1 - r.t0)) };
+        F = film.plan!,
+        out = {
+          problems: [] as string[],
+          fastest: 0,
+          turn: 0,
+          travels: 0,
+          shortest: Math.min(...F.parts.map((r) => r.t1 - r.t0)),
+        };
       for (const r of F.parts)
         for (let t = r.t0; t < r.t1; t += 0.25) {
           const c = F.cam(t),
@@ -186,7 +198,7 @@ for (const cam of ["still", "follow", "chase"])
           out.fastest = Math.max(out.fastest, Math.hypot(g.x - 1920, g.y - 1080) / 3840);
           out.turn = Math.max(out.turn, Math.abs(d.b - c.b) * 30);
         }
-      function problems(t) {
+      function problems(t: number) {
         out.problems.push(`${t} s: the vehicle is out of the picture`);
       }
       const r = F.parts[0],
@@ -207,9 +219,11 @@ test("a change of settings shows that the animation is being prepared", async ()
   await film({ cam: "follow" });
   await page.click("[data-seg=cam] [data-v=chase]");
   const now = await page.evaluate(() => ({
-    sign: !document.getElementById("busy").hidden,
-    option: document.querySelector("[data-seg=cam]").classList.contains("wait"),
-    button: document.getElementById("mp4").disabled && document.getElementById("mp4").innerText.trim(),
+    sign: !document.getElementById("busy")!.hidden,
+    option: document.querySelector("[data-seg=cam]")!.classList.contains("wait"),
+    button:
+      (document.getElementById("mp4") as HTMLButtonElement).disabled &&
+      document.getElementById("mp4")!.innerText.trim(),
   }));
   assert.deepEqual(now, { sign: true, option: true, button: "Preparing the animation…" });
   await filmReady();
@@ -228,7 +242,7 @@ test("the options fit on one line", async () => {
           r = document.createRange();
         r.selectNodeContents(s);
         return r.getClientRects().length > 1 || b.scrollWidth > b.clientWidth + 1;
-      }).map((b) => b.innerText),
+      }).map((b) => b.textContent),
     );
     assert.deepEqual(tall, [], lang);
   }
@@ -238,8 +252,8 @@ test("the options fit on one line", async () => {
 test("a video can be saved", async () => {
   const file = page.waitForEvent("download", { timeout: 300000 });
   await page.evaluate(() => {
-    Object.assign(tripEditor.P.set, { res: 720, fps: 30 });
-    tripEditor.saveVideo([8, 8.5]);
+    Object.assign(tripEditor.P.set, { res: "720", fps: "30" });
+    void tripEditor.saveVideo([8, 8.5]);
   });
   const data = fs.readFileSync(await (await file).path());
   assert.equal(data.toString("latin1", 4, 8), "ftyp");
@@ -250,9 +264,9 @@ test("while saving, the map fills the window and saving can be stopped", async (
   const done = page.evaluate(() => tripEditor.saveVideo([8, 40]));
   await page.waitForSelector("#render:not([hidden])");
   const box = await page.locator("#view").boundingBox();
-  assert.equal(Math.round(box.width), 1280);
+  assert.equal(Math.round(box!.width), 1280);
   assert.equal(await page.isVisible("#panel"), false);
-  await page.evaluate(() => document.querySelector("#render button").click()); // a slow computer draws too long for a real click
+  await page.evaluate(() => document.querySelector<HTMLElement>("#render button")!.click()); // a slow computer draws too long for a real click
   assert.equal(await done, false);
   assert.equal(await page.isVisible("#panel"), true);
   assert.equal(await page.isVisible("#render"), false);
@@ -260,11 +274,11 @@ test("while saving, the map fills the window and saving can be stopped", async (
 
 test("the line can be made thinner without preparing the film again", async () => {
   await page.evaluate(() => {
-    const s = document.getElementById("sLine");
-    s.value = 0.5;
+    const s = document.getElementById("sLine") as HTMLInputElement;
+    s.value = "0.5";
     s.dispatchEvent(new Event("input"));
   });
-  assert.equal(await page.evaluate(() => tripEditor.film.plan.S.line), 0.5);
+  assert.equal(await page.evaluate(() => tripEditor.film.plan!.S.line), 0.5);
   assert.equal(await page.isVisible("#busy"), false);
 });
 

@@ -1,10 +1,12 @@
 // Answers for all map services, so the tests need no internet and do not load the public servers.
 import zlib from "node:zlib";
+import type { BrowserContext } from "playwright-core";
+import type { LngLat } from "../src/ts/types.ts";
 
-function png(r, g, b, size = 256) {
+function png(r: number, g: number, b: number, size = 256) {
   const row = Buffer.alloc(1 + size * 3);
   for (let i = 0; i < size; i++) row.set([r, g, b], 1 + i * 3);
-  const chunk = (type, data) => {
+  const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data]),
       out = Buffer.alloc(body.length + 8);
     out.writeUInt32BE(data.length, 0);
@@ -19,7 +21,7 @@ function png(r, g, b, size = 256) {
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", head),
-    chunk("IDAT", zlib.deflateSync(Buffer.concat(Array(size).fill(row)))),
+    chunk("IDAT", zlib.deflateSync(Buffer.concat(Array<Buffer>(size).fill(row)))),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
@@ -28,7 +30,7 @@ const GROUND = png(94, 118, 82),
   HEIGHT = png(129, 44, 0); // terrarium code of 300 m
 
 // a gently curved line, so it differs from a straight one
-function road(a, b) {
+function road(a: LngLat, b: LngLat): LngLat[] {
   return Array.from({ length: 41 }, (_, i) => {
     const f = i / 40,
       s = Math.sin(f * Math.PI) * 0.12;
@@ -36,16 +38,16 @@ function road(a, b) {
   });
 }
 
-export async function mockServices(context) {
+export async function mockServices(context: BrowserContext) {
   await context.route(/^https?:/, (route) => {
     const url = decodeURIComponent(route.request().url()),
       headers = { "access-control-allow-origin": "*" },
-      json = (o) => route.fulfill({ headers, contentType: "application/json", body: JSON.stringify(o) }),
-      image = (body) => route.fulfill({ headers, contentType: "image/png", body }),
-      pair = (s) => s.split(",").map(Number);
+      json = (o: unknown) => route.fulfill({ headers, contentType: "application/json", body: JSON.stringify(o) }),
+      image = (body: Buffer) => route.fulfill({ headers, contentType: "image/png", body }),
+      pair = (s: string) => s.split(",").map(Number) as LngLat;
     if (url.includes("routing.openstreetmap.de")) {
       const [a, b] = url
-        .match(/driving\/([^?]+)/)[1]
+        .match(/driving\/([^?]+)/)![1]
         .split(";")
         .map(pair);
       const coordinates = road(a, b);
@@ -60,7 +62,7 @@ export async function mockServices(context) {
     }
     if (url.includes("brouter.de")) {
       const [a, b] = url
-        .match(/lonlats=([^&]+)/)[1]
+        .match(/lonlats=([^&]+)/)![1]
         .split("|")
         .map(pair);
       return json({ features: [{ geometry: { type: "LineString", coordinates: road(a, b) } }] });
