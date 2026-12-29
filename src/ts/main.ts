@@ -206,6 +206,7 @@ export const tripEditor = {
   place,
   overlay,
   settle,
+  show,
   setSize,
   saveVideo,
   saveImage,
