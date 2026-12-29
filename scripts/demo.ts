@@ -13,7 +13,8 @@ declare const tripEditor: typeof Main.tripEditor; // window.tripEditor of the pa
 const FPS = 8,
   EDITOR = 2.5, // seconds with the editing map at the start
   FILM = 12, // seconds with the film, played faster than in the editor
-  LENGTH = 45; // seconds of the film itself
+  LENGTH = 45, // seconds of the film itself
+  LIMIT = 6e6; // bytes, so that the README opens quickly
 const OUT = fileURLToPath(new URL("../docs/demo.gif", import.meta.url));
 
 export async function record(out = OUT, prepare?: (context: BrowserContext) => Promise<void>) {
@@ -64,15 +65,19 @@ export async function record(out = OUT, prepare?: (context: BrowserContext) => P
     await browser.close();
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  execFileSync("ffmpeg", [
-    ...["-y", "-loglevel", "error"],
-    ...["-loop", "1", "-framerate", String(FPS), "-t", String(EDITOR), "-i", path.join(dir, "editor.png")],
-    ...["-framerate", String(FPS), "-i", path.join(dir, "film-%03d.png")],
-    "-filter_complex",
-    "[0:v][1:v]concat=n=2,scale=800:-1:flags=lanczos,split[a][b];" +
-      "[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
-    out,
-  ]);
+  // aerial pictures make large files: the widest picture that fits the limit wins
+  for (const width of [800, 720, 640, 560, 480]) {
+    execFileSync("ffmpeg", [
+      ...["-y", "-loglevel", "error"],
+      ...["-loop", "1", "-framerate", String(FPS), "-t", String(EDITOR), "-i", path.join(dir, "editor.png")],
+      ...["-framerate", String(FPS), "-i", path.join(dir, "film-%03d.png")],
+      "-filter_complex",
+      `[0:v][1:v]concat=n=2,scale=${width}:-1:flags=lanczos,split[a][b];` +
+        "[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
+      out,
+    ]);
+    if (fs.statSync(out).size < LIMIT) break;
+  }
   fs.rmSync(dir, { recursive: true });
   console.log(`${path.relative(process.cwd(), out)} ${(fs.statSync(out).size / 1e6).toFixed(1)} MB`);
 }
