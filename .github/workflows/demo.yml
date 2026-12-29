@@ -1,13 +1,13 @@
 name: Record demo
 
-# Records the GIF of README.md with real maps. Download it from the finished run and commit it as docs/demo.gif.
+# Records the GIF of README.md with real maps and commits it to the branch it runs on.
 on:
   workflow_dispatch:
   pull_request:
     paths: [scripts/demo.ts, .github/workflows/demo.yml]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   record:
@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -23,7 +25,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run demo
-      - uses: actions/upload-artifact@v7
-        with:
-          name: demo
-          path: docs/demo.gif
+      - name: Commit the GIF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/demo.gif
+          git diff --cached --quiet || git commit -m "docs: record the example for the README"
+          git push
